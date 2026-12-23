@@ -1,5 +1,5 @@
 import { PageLoader } from "@/components/page-loader";
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/lib/api';
 import {
@@ -21,6 +21,7 @@ import { cn, truncate, formatRelativeDate } from '@/lib/utils';
 import type { Prompt, TemplateCandidate, PromptCategory } from '@/lib/types';
 
 export function DashboardPage() {
+  const queryClient = useQueryClient();
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['stats'],
     queryFn: api.getStats,
@@ -44,7 +45,24 @@ export function DashboardPage() {
 
   const isLoading = statsLoading || promptsLoading || templatesLoading;
 
-  if (isLoading || !stats || !prompts || !templates) return <PageLoader />;
+  if (isLoading) return <PageLoader />;
+
+  if (!stats || !prompts || !templates) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-32 text-center">
+        <AlertTriangle className="h-8 w-8 text-amber-400" />
+        <h2 className="text-lg font-medium text-zinc-100">Unable to load dashboard</h2>
+        <p className="text-sm text-zinc-400">Check that the PromptTrace API is running and try again.</p>
+        <button
+          type="button"
+          onClick={() => void queryClient.invalidateQueries()}
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   const allPrompts = prompts as Prompt[];
   const allTemplates = templates as TemplateCandidate[];
