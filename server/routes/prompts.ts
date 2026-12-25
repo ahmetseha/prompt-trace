@@ -36,7 +36,7 @@ promptsRouter.get('/', async (req, res) => {
     filters.page = page ? parseInt(page, 10) : 1;
 
     const limit = req.query.limit as string | undefined;
-    filters.pageSize = limit ? parseInt(limit, 10) : 50;
+    filters.pageSize = limit === 'all' ? Number.MAX_SAFE_INTEGER : limit ? parseInt(limit, 10) : 50;
 
     const result = await getPrompts(filters);
 

@@ -1,3 +1,5 @@
+import { isScanning } from './ingest';
+import { clearLibrary } from '../../src/lib/adapters/ingest';
 import { Router } from 'express';
 import { db } from '../../src/lib/db';
 import * as schema from '../../src/lib/db/schema';
@@ -32,6 +34,7 @@ dataRouter.get('/', async (req, res) => {
         ?.count ?? 0;
 
     res.json({
+      dbPath,
       dbSize,
       dbSizeFormatted:
         dbSize > 1024 * 1024
@@ -52,15 +55,8 @@ dataRouter.get('/', async (req, res) => {
 
 dataRouter.delete('/', async (req, res) => {
   try {
-    // Delete in correct order to respect foreign keys
-    db.delete(schema.promptTags).run();
-    db.delete(schema.promptFiles).run();
-    db.delete(schema.templateCandidates).run();
-    db.delete(schema.prompts).run();
-    db.delete(schema.sessions).run();
-    db.delete(schema.projects).run();
-    db.delete(schema.sources).run();
-
+    if (isScanning()) return res.status(409).json({ error: 'Wait for the scan to finish' });
+    clearLibrary();
     res.json({ success: true, message: 'All data cleared' });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

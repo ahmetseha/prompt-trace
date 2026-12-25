@@ -17,6 +17,10 @@ import { overviewRouter } from './routes/overview';
 
 const app = express();
 app.use(express.json());
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 // API routes
 app.use('/api/stats', statsRouter);
@@ -34,7 +38,7 @@ app.use('/api/standards', standardsRouter);
 app.use('/api/overview', overviewRouter);
 
 // Serve static files from Vite build
-const distPath = path.join(process.cwd(), 'dist');
+const distPath = path.resolve(__dirname, '../dist');
 app.use(express.static(distPath));
 
 // SPA fallback - serve index.html for all non-API routes
@@ -55,9 +59,26 @@ app.use((req, res, next) => {
   }
 });
 
-const port = process.env.PORT || 3001;
-app.listen(port, () => {
-  console.log(`  Dashboard ready at http://localhost:${port}`);
-});
+export async function startServer(port: number, findFree = false) {
+  for (let candidate = port; candidate <= 65535; candidate++) {
+    try {
+      const server = app.listen(candidate, '127.0.0.1');
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.once('listening', resolve);
+      });
+      return server;
+    } catch (error) {
+      if (!findFree || (error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+    }
+  }
+  throw new Error('No available port');
+}
 
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3001);
+  startServer(port).then(() => console.log('PromptTrace API at http://127.0.0.1:' + port));
+}
+
+export { scanAll } from './routes/ingest';
 export default app;

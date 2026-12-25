@@ -15,15 +15,31 @@ import {
 import { api } from "@/lib/api";
 import { truncate } from "@/lib/utils";
 
-export function CommandPalette() {
-  const [open, setOpen] = useState(false);
+export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
   const routerNavigate = useNavigate();
-  const { data: prompts = [] } = useQuery({ queryKey: ['prompts'], queryFn: () => api.getPrompts() });
-  const { data: sessions = [] } = useQuery({ queryKey: ['sessions'], queryFn: api.getSessions });
-  const { data: projects = [] } = useQuery({ queryKey: ['projects'], queryFn: api.getProjects });
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+      setSearch('');
+      return;
+    }
+    const timer = setTimeout(() => setSearch(query.trim()), 150);
+    return () => clearTimeout(timer);
+  }, [open, query]);
+  const { data: results, isFetching, isError } = useQuery({
+    queryKey: ['search', search], queryFn: () => api.search(search), enabled: open && !!search,
+    gcTime: 30000,
+  });
+  const { data: stats } = useQuery({ queryKey: ['stats'], queryFn: api.getStats, enabled: open && !search });
+  const prompts = search ? results?.prompts ?? [] : stats?.recentPrompts?.slice(0, 5) ?? [];
+  const sessions = results?.sessions ?? [];
+  const projects = results?.projects ?? [];
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
       if (e.key === "/" && !e.ctrlKey && !e.metaKey) {
         const target = e.target as HTMLElement;
         if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
@@ -37,14 +53,14 @@ export function CommandPalette() {
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [setOpen]);
 
   const navigate = useCallback(
     (path: string) => {
       setOpen(false);
       routerNavigate(path);
     },
-    [routerNavigate]
+    [routerNavigate, setOpen]
   );
 
   if (!open) return null;
@@ -55,21 +71,23 @@ export function CommandPalette() {
         className="fixed inset-0 bg-black/60 backdrop-blur-sm"
         onClick={() => setOpen(false)}
       />
-      <div className="fixed left-1/2 top-[20%] w-full max-w-lg -translate-x-1/2">
+      <div className="fixed left-1/2 top-[10%] w-[95%] max-w-lg -translate-x-1/2">
         <Command
           className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl"
           label="Search PromptTrace"
+          filter={(value, text, keywords) => keywords?.includes("match") || value.toLowerCase().includes(text.trim().toLowerCase()) ? 1 : 0}
         >
           <div className="flex items-center border-b border-zinc-800 px-4">
             <Search className="mr-2 h-4 w-4 shrink-0 text-zinc-500" />
             <Command.Input
+              autoFocus value={query} onValueChange={setQuery}
               placeholder="Search prompts, sessions, projects..."
               className="h-12 w-full bg-transparent text-sm text-zinc-200 outline-none placeholder:text-zinc-500"
             />
           </div>
-          <Command.List className="max-h-80 overflow-y-auto p-2">
+          <Command.List className="max-h-[60dvh] overflow-y-auto p-2">
             <Command.Empty className="px-4 py-8 text-center text-sm text-zinc-500">
-              No results found.
+              {isFetching || query.trim() !== search ? 'Searching...' : isError ? 'Search failed' : 'No results found.'}
             </Command.Empty>
 
             <Command.Group
@@ -130,16 +148,13 @@ export function CommandPalette() {
             <Command.Separator className="my-1 h-px bg-zinc-800" />
 
             <Command.Group
-              heading="Recent Prompts"
+              heading={search ? "Prompts" : "Recent Prompts"}
               className="px-2 py-1.5 text-xs font-medium text-zinc-500"
             >
-              {[...prompts]
-                .sort((a: any, b: any) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
-                .slice(0, 5)
-                .map((prompt: any) => (
+              {prompts.map((prompt: any) => (
                   <Command.Item
                     key={prompt.id}
-                    value={prompt.promptText ?? ""}
+                    value={prompt.id} keywords={["match"]}
                     onSelect={() =>
                       navigate(`/dashboard/prompts/${prompt.id}`)
                     }
@@ -159,10 +174,10 @@ export function CommandPalette() {
               heading="Sessions"
               className="px-2 py-1.5 text-xs font-medium text-zinc-500"
             >
-              {sessions.slice(0, 4).map((session: any) => (
+              {sessions.map((session: any) => (
                 <Command.Item
                   key={session.id}
-                  value={session.title || session.id}
+                  value={session.id} keywords={["match"]}
                   onSelect={() =>
                     navigate(`/dashboard/sessions/${session.id}`)
                   }
@@ -183,7 +198,7 @@ export function CommandPalette() {
               {projects.map((project: any) => (
                 <Command.Item
                   key={project.id}
-                  value={project.name}
+                  value={project.id} keywords={["match"]}
                   onSelect={() =>
                     navigate(`/dashboard/projects/${project.id}`)
                   }

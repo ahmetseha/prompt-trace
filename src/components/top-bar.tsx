@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useScan } from './auto-scan';
 import { RefreshCw, Share2, Check, Loader2 } from "lucide-react";
 
 const pageTitles: Record<string, { title: string; description: string }> = {
@@ -52,8 +52,7 @@ const pageTitles: Record<string, { title: string; description: string }> = {
 
 export function TopBar() {
   const { pathname } = useLocation();
-  const queryClient = useQueryClient();
-  const [refreshing, setRefreshing] = useState(false);
+  const { mutate, busy: refreshing, error, data: message } = useScan();
   const [shared, setShared] = useState(false);
 
   const matchedKey = Object.keys(pageTitles)
@@ -63,29 +62,6 @@ export function TopBar() {
   const page = matchedKey
     ? pageTitles[matchedKey]
     : { title: "PromptTrace", description: "" };
-
-  async function handleRefresh() {
-    setRefreshing(true);
-    try {
-      // Discover available sources dynamically
-      const discRes = await fetch("/api/ingest");
-      const discData = await discRes.json();
-      const sources = (discData.sources || discData || [])
-        .filter((s: any) => s.available)
-        .map((s: any) => s.adapterId);
-
-      for (const src of sources) {
-        await fetch("/api/ingest", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sourceType: src }),
-        });
-      }
-      // Invalidate all queries so every page refetches fresh data
-      await queryClient.invalidateQueries();
-    } catch { /* ignore */ }
-    setRefreshing(false);
-  }
 
   async function handleShare() {
     try {
@@ -113,7 +89,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex h-14 items-center justify-between border-b border-zinc-800 px-6">
+    <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2 sm:px-6">
       <div>
         <h1 className="text-sm font-semibold">{page.title}</h1>
         {page.description && (
@@ -121,8 +97,13 @@ export function TopBar() {
         )}
       </div>
       <div className="flex items-center gap-2">
+        {!refreshing && (error || message) && (
+          <span role="status" className={error ? 'text-xs text-red-400' : 'text-xs text-zinc-400'}>
+            {error?.message || message}
+          </span>
+        )}
         <button
-          onClick={handleRefresh}
+          onClick={() => mutate('all')}
           disabled={refreshing}
           className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
         >

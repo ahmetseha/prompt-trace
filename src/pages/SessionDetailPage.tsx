@@ -155,7 +155,7 @@ export function SessionDetailPage() {
           <div>
             <p className="text-xs text-zinc-500">Avg. Success</p>
             <p className="text-lg font-semibold text-zinc-100">
-              {(avgSuccess * 100).toFixed(0)}%
+              {avgSuccess.toFixed(0)}%
             </p>
           </div>
         </div>

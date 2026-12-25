@@ -1,12 +1,12 @@
+import { analyzePrompt } from '../../src/lib/analysis';
 import { Router } from 'express';
 import {
-  getPromptAnalysis,
-  getPromptOutcomes,
+
   getPromptById,
   getSessionPrompts,
   getPrompts,
   getPromptFiles,
-  savePromptOutcomes,
+
 } from '../../src/lib/db/queries';
 import { analyzeOutcomes } from '../../src/lib/analysis/outcomes';
 
@@ -21,7 +21,7 @@ analysisRouter.get('/:id/analysis', async (req, res) => {
       return res.status(404).json({ error: 'Prompt not found' });
     }
 
-    const analysis = await getPromptAnalysis(id);
+    const analysis = analyzePrompt(prompt.promptText ?? '');
     res.json({ analysis });
   } catch (error) {
     console.error('Failed to fetch prompt analysis:', error);
@@ -45,8 +45,8 @@ analysisRouter.get('/:id/outcomes', async (req, res) => {
 
     // Get all prompts in same project for repeat detection (efficiency)
     const projectFilter = prompt.projectId
-      ? { projectIds: [prompt.projectId], page: 1, pageSize: 10000 }
-      : { page: 1, pageSize: 10000 };
+      ? { projectIds: [prompt.projectId], page: 1, pageSize: Number.MAX_SAFE_INTEGER }
+      : { page: 1, pageSize: Number.MAX_SAFE_INTEGER };
     const { prompts: allPrompts } = await getPrompts(projectFilter as any);
 
     // Get files touched by this prompt
@@ -54,16 +54,6 @@ analysisRouter.get('/:id/outcomes', async (req, res) => {
 
     // Compute outcomes
     const outcome = analyzeOutcomes(prompt, sessionPrompts, allPrompts, promptFiles);
-
-    // Save to DB
-    await savePromptOutcomes(id, {
-      fileChangeCount: outcome.fileChangeCount,
-      followUpCount: outcome.followUpCount,
-      sessionContinuationScore: outcome.sessionContinuationScore,
-      repeatedLater: outcome.repeatedLater ? 1 : 0,
-      abandonmentRisk: outcome.abandonmentRisk,
-      outcomeSummaryJson: JSON.stringify(outcome.summary),
-    });
 
     res.json({ outcomes: outcome });
   } catch (error) {

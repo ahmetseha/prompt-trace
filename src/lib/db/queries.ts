@@ -164,7 +164,16 @@ export async function getPrompts(
     const page = filters?.page ?? 1;
     const pageSize = filters?.pageSize ?? 50;
     const start = (page - 1) * pageSize;
-    const paged = rows.slice(start, start + pageSize);
+    const changes = db.select({
+      id: schema.promptFiles.promptId,
+      count: sql<number>`count(distinct file_path)`,
+    }).from(schema.promptFiles)
+      .where(sql`lower(coalesce(action_type, '')) not in ('read', 'grep', 'glob')`)
+      .groupBy(schema.promptFiles.promptId).all();
+    const counts = new Map(changes.map(row => [row.id, row.count]));
+    const paged = rows.slice(start, start + pageSize).map(p => ({
+      ...p, fileChangeCount: counts.get(p.id) ?? 0,
+    }));
 
     return { prompts: paged, total };
   } catch {
@@ -531,7 +540,7 @@ export async function getStrongPrompts(limit = 20): Promise<Prompt[]> {
       .all();
     // Filter to those with a success score above threshold
     return (rows as Prompt[]).filter(
-      (p) => (p.successScore ?? 0) > 0.5 || (p.reuseScore ?? 0) > 0.5,
+      (p) => (p.successScore ?? 0) > 50 || (p.reuseScore ?? 0) > 50,
     );
   } catch {
     return [];

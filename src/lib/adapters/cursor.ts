@@ -6,9 +6,9 @@ import readline from "readline";
 
 const CURSOR_PROJECTS_DIR = path.join(os.homedir(), ".cursor", "projects");
 const CURSOR_WORKSPACE_DIR = path.join(
-  os.homedir(),
-  "Library",
-  "Application Support",
+  process.platform === "win32"
+    ? process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming")
+    : path.join(os.homedir(), process.platform === "darwin" ? "Library/Application Support" : ".config"),
   "Cursor",
   "User",
   "workspaceStorage"
@@ -111,38 +111,38 @@ async function loadModelMap(): Promise<Map<string, string>> {
     if (!fs.existsSync(dbPath)) return map;
 
     const db = new Database(dbPath, { readonly: true });
-    const rows = db.prepare(`
-      SELECT conversationId, model, count(*) as cnt
-      FROM ai_code_hashes
-      WHERE model != '' AND conversationId != ''
-      GROUP BY conversationId, model
-      ORDER BY cnt DESC
-    `).all() as { conversationId: string; model: string; cnt: number }[];
-    db.close();
-
-    // Pick the most-used model per conversation
-    for (const row of rows) {
-      if (!map.has(row.conversationId)) {
-        let model = row.model;
-        if (model === "default" || model === "") continue;
-        // Clean up model name for display
-        model = model
-          .replace(/-high-thinking$/, "")
-          .replace(/^composer-/, "Cursor Composer ");
-        map.set(row.conversationId, model);
+    try {
+      const rows = db.prepare(`
+        SELECT conversationId, model, count(*) as cnt
+        FROM ai_code_hashes
+        WHERE model != '' AND conversationId != ''
+        GROUP BY conversationId, model
+        ORDER BY cnt DESC
+      `).all() as { conversationId: string; model: string; cnt: number }[];
+      // Pick the most-used model per conversation
+      for (const row of rows) {
+        if (!map.has(row.conversationId)) {
+          let model = row.model;
+          if (model === "default" || model === "") continue;
+          // Clean up model name for display
+          model = model
+            .replace(/-high-thinking$/, "")
+            .replace(/^composer-/, "Cursor Composer ");
+          map.set(row.conversationId, model);
+        }
       }
-    }
 
-    // Also try to get model from conversation_summaries
-    const summaries = db.prepare(`
-      SELECT conversationId, model FROM conversation_summaries
-      WHERE model IS NOT NULL AND model != ''
-    `).all() as { conversationId: string; model: string }[];
-    for (const s of summaries) {
-      if (!map.has(s.conversationId)) {
-        map.set(s.conversationId, s.model);
+      // Also try to get model from conversation_summaries
+      const summaries = db.prepare(`
+        SELECT conversationId, model FROM conversation_summaries
+        WHERE model IS NOT NULL AND model != ''
+      `).all() as { conversationId: string; model: string }[];
+      for (const s of summaries) {
+        if (!map.has(s.conversationId)) {
+          map.set(s.conversationId, s.model);
+        }
       }
-    }
+    } finally { db.close(); }
   } catch { /* ignore */ }
   return map;
 }

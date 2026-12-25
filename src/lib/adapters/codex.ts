@@ -71,8 +71,10 @@ async function parseJsonlFile(
   let cwd = "";
   let modelProvider = "";
 
-  const userMessages: { timestamp: number; text: string }[] = [];
-  const agentMessages: { timestamp: number; text: string }[] = [];
+  type Turn = { timestamp: number; text: string; response?: string; model?: string };
+  const userMessages: Turn[] = [];
+  const fallbackMessages: Turn[] = [];
+  let model: string | undefined;
 
   for await (const line of rl) {
     if (!line.trim()) continue;
@@ -94,43 +96,33 @@ async function parseJsonlFile(
       modelProvider = (payload.model_provider as string) || "openai";
     }
 
+    if (obj.type === "turn_context" && typeof payload.model === "string") model = payload.model;
     if (obj.type === "event_msg") {
       const msgType = payload.type as string;
       if (msgType === "user_message") {
         const text = (payload.message as string) || "";
-        // Strip IDE context and extract actual user request
-        let cleaned = text;
-        // Remove IDE context block
-        cleaned = cleaned.replace(/^#\s*Context from my IDE setup:[\s\S]*?(?=##\s*My request|$)/m, "");
-        // Remove "My request for Codex:" prefix
-        cleaned = cleaned.replace(/^##\s*My request for Codex:\s*/m, "");
-        // Remove remaining markdown headers about IDE
-        cleaned = cleaned.replace(/^##\s*(Active file|Open tabs):.*$/gm, "");
-        cleaned = cleaned.replace(/^-\s+\S+:.*$/gm, "");
-        cleaned = cleaned.trim();
-        if (cleaned && cleaned.length > 2) {
-          userMessages.push({ timestamp, text: cleaned });
-        }
+        const cleaned = text.replace(/^[\s\S]*?^##\s*My request(?: for Codex)?:\s*/m, "").trim();
+        if (cleaned) userMessages.push({ timestamp, text: cleaned, model });
       } else if (msgType === "agent_message") {
-        agentMessages.push({
-          timestamp,
-          text: (payload.message as string) || "",
-        });
+        const turn = userMessages.at(-1);
+        if (turn && typeof payload.message === "string") turn.response = payload.message;
       }
     }
 
     // Also check response_item for user/assistant messages
     if (obj.type === "response_item") {
       const role = payload.role as string;
-      const content = (payload.content || []) as Array<Record<string, unknown>>;
+      const content = (Array.isArray(payload.content) ? payload.content : []) as Array<Record<string, unknown>>;
       const text = content
-        .filter((c) => c.type === "input_text" || c.type === "text")
+        .filter((c) => c.type === "input_text" || c.type === "output_text" || c.type === "text")
         .map((c) => (c.text as string) || "")
         .join("\n")
         .trim();
 
       if (role === "user" && text && !text.startsWith("<") && !text.startsWith("# Context from my IDE")) {
-        userMessages.push({ timestamp, text });
+        fallbackMessages.push({ timestamp, text, model });
+      } else if (role === "assistant" && text && fallbackMessages.length) {
+        fallbackMessages[fallbackMessages.length - 1].response = text;
       }
     }
   }
@@ -138,14 +130,12 @@ async function parseJsonlFile(
   const projectName = extractProjectName(cwd);
   const sessionTitle = sessionTitles.get(sessionId) || null;
 
-  // Pair user messages with agent responses
-  for (let i = 0; i < userMessages.length; i++) {
-    const user = userMessages[i];
+  // Modern logs mirror each turn in both streams.
+  for (const user of userMessages.length ? userMessages : fallbackMessages) {
     // Skip very short or noise
     if (user.text.length < 3) continue;
     if (/^\[Request interrupted/i.test(user.text)) continue;
 
-    const agent = agentMessages[i] || null;
 
     results.push({
       sessionId: sessionId || path.basename(filePath, ".jsonl"),
@@ -153,8 +143,8 @@ async function parseJsonlFile(
       projectPath: cwd || undefined,
       timestamp: user.timestamp,
       promptText: user.text,
-      responsePreview: agent?.text?.slice(0, 200) || undefined,
-      model: modelProvider === "openai" ? "codex" : modelProvider,
+      responsePreview: user.response?.slice(0, 200) || undefined,
+      model: user.model || (modelProvider === "openai" ? "codex" : modelProvider),
       rawMetadata: {
         sessionTitle,
         source: "codex-cli",

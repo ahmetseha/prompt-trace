@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useScan } from '@/components/auto-scan';
 import { SourceIcon, getSourceLabel } from "@/components/source-icon";
 import type { Source } from "@/lib/types";
 import { formatRelativeDate } from "@/lib/utils";
@@ -25,33 +25,10 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function SourceCard({ source, promptCount }: SourceCardProps) {
-  const [scanning, setScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
-
-  async function handleScan() {
-    setScanning(true);
-    setScanResult(null);
-    try {
-      const res = await fetch("/api/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceType: source.type }),
-      });
-      const data = await res.json();
-      if (data.error) {
-        setScanResult({ type: "error", message: data.error });
-      } else if (data.promptsIngested > 0) {
-        setScanResult({ type: "success", message: `${data.promptsIngested} prompts from ${data.projectsFound} projects` });
-        setTimeout(() => window.location.reload(), 1500);
-      } else {
-        setScanResult({ type: "success", message: "No new prompts found" });
-      }
-    } catch (err) {
-      setScanResult({ type: "error", message: err instanceof Error ? err.message : "Scan failed" });
-    } finally {
-      setScanning(false);
-    }
-  }
+  const { mutate, busy: scanning, data, error } = useScan();
+  const scanResult = error ? { type: 'error', message: error.message } :
+    data ? { type: 'success', message: data } : null;
+  const handleScan = () => mutate(source.type);
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 flex flex-col gap-4">

@@ -1,21 +1,14 @@
 {
   "name": "prompttrace",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Local-first prompt optimization engine for AI-assisted development. Scans 13 AI tools, scores quality, extracts templates, detects workflow patterns.",
   "bin": {
     "prompttrace": "bin/cli.mjs"
   },
   "files": [
-    "bin/",
-    "src/",
-    "server/",
-    "public/favicon.svg",
-    "index.html",
-    "tsconfig.json",
-    "tsconfig.server.json",
-    "vite.config.ts",
-    "postcss.config.mjs",
-    "vite-env.d.ts",
+    "bin/cli.mjs",
+    "dist/",
+    "server-dist/index.cjs",
     "README.md",
     "LICENSE"
   ],
@@ -30,9 +23,12 @@
   "author": "ahmetseha",
   "scripts": {
     "dev": "concurrently \"tsx watch server/index.ts\" \"vite\"",
-    "build": "vite build",
+    "build": "vite build && esbuild server/index.ts --bundle --platform=node --format=cjs --target=node22 --external:better-sqlite3 --external:express --external:drizzle-orm --outfile=server-dist/index.cjs",
     "start": "tsx server/index.ts",
-    "db:seed": "npx tsx scripts/seed.ts"
+    "db:seed": "npx tsx scripts/seed.ts",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "tsx --test tests/*.test.ts"
   },
   "keywords": [
     "prompt",
@@ -43,20 +39,29 @@
   ],
   "license": "MIT",
   "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "drizzle-orm": "^0.45.2",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",
+    "@tailwindcss/typography": "^0.5.19",
     "@tanstack/react-query": "^5.95.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "^5.0.6",
     "@types/node": "^25.5.0",
     "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
-    "better-sqlite3": "^12.8.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "concurrently": "^9.2.1",
     "date-fns": "^4.1.0",
-    "drizzle-orm": "^0.45.2",
-    "express": "^5.2.1",
+    "drizzle-kit": "^0.31.10",
+    "esbuild": "^0.27.4",
+    "eslint": "^9.39.4",
     "framer-motion": "^12.38.0",
-
     "lucide-react": "^1.7.0",
     "postcss": "^8.5.8",
     "react": "^19.2.4",
@@ -65,16 +70,11 @@
     "recharts": "^3.8.1",
     "tailwind-merge": "^3.5.0",
     "tailwindcss": "^4.2.2",
+    "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.3"
   },
-  "devDependencies": {
-    "@tailwindcss/typography": "^0.5.19",
-    "@types/better-sqlite3": "^7.6.13",
-    "@types/express": "^5.0.6",
-    "concurrently": "^9.2.1",
-    "drizzle-kit": "^0.31.10",
-    "eslint": "^9.39.4",
-    "tsx": "^4.21.0"
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
   }
 }

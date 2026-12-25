@@ -69,6 +69,7 @@ export function PromptFilters({
         <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
         <input
           type="text"
+          aria-label="Search prompts"
           placeholder="Search prompts..."
           value={filters.search}
           onChange={(e) => update({ search: e.target.value })}
@@ -78,6 +79,7 @@ export function PromptFilters({
 
       {/* Source */}
       <select
+        aria-label="source"
         value={filters.source}
         onChange={(e) => update({ source: e.target.value })}
         className={selectClass}
@@ -92,6 +94,7 @@ export function PromptFilters({
 
       {/* Category */}
       <select
+        aria-label="category"
         value={filters.category}
         onChange={(e) => update({ category: e.target.value })}
         className={selectClass}
@@ -106,6 +109,7 @@ export function PromptFilters({
 
       {/* Model */}
       <select
+        aria-label="model"
         value={filters.model}
         onChange={(e) => update({ model: e.target.value })}
         className={selectClass}
@@ -120,6 +124,7 @@ export function PromptFilters({
 
       {/* Project */}
       <select
+        aria-label="project"
         value={filters.project}
         onChange={(e) => update({ project: e.target.value })}
         className={selectClass}
@@ -134,6 +139,7 @@ export function PromptFilters({
 
       {/* Quality */}
       <select
+        aria-label="quality"
         value={filters.quality}
         onChange={(e) => update({ quality: e.target.value })}
         className={selectClass}
@@ -146,6 +152,7 @@ export function PromptFilters({
 
       {/* Intent */}
       <select
+        aria-label="intent"
         value={filters.intent}
         onChange={(e) => update({ intent: e.target.value })}
         className={selectClass}
@@ -163,6 +170,7 @@ export function PromptFilters({
 
       {/* Sort */}
       <select
+        aria-label="sort"
         value={filters.sort}
         onChange={(e) => update({ sort: e.target.value })}
         className={selectClass}

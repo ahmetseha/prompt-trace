@@ -1,4 +1,4 @@
-import { PageLoader } from "@/components/page-loader";
+import { PageLoader, LoadError } from "@/components/page-loader";
 import { useQuery } from '@tanstack/react-query';
 import { SessionCard } from '@/features/sessions/session-card';
 import { api } from '@/lib/api';
@@ -17,12 +17,13 @@ export function SessionsPage() {
   const isLoading = sessionsLoading || projectsLoading;
 
   if (isLoading) return <PageLoader />;
+  if (!projects || !sessions) return <LoadError />;
 
   const sorted = [...sessions].sort(
     (a: any, b: any) => (b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt)
   );
 
-  const projectMap = new Map(projects.map((p: any) => [p.id, p]));
+  const projectMap = new Map(projects.map((p) => [p.id, p]));
 
   return (
     <div className="space-y-6">

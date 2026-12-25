@@ -295,7 +295,7 @@ function detectStandardPacks(
       100,
       Math.round(
         matchCount * 10 +
-        (cnt > 0 ? (avgSuccess / cnt) * 30 : 0) +
+        (cnt > 0 ? (avgSuccess / cnt) * 0.3 : 0) +
         pattern.trigger.length * 5
       )
     );
@@ -346,7 +346,7 @@ export function inferPacks(
       100,
       Math.round(
         match.occurrences * 12 +
-        match.avgSuccessScore * 30 +
+        match.avgSuccessScore * 0.3 +
         match.sequence.length * 5
       )
     );

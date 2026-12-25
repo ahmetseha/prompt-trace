@@ -141,11 +141,14 @@ export function PromptDetailPage() {
     );
   }
 
-  const { prompt, files = [], tags = [], relatedPrompts = [], similarPrompts = [] } = data;
+  const { prompt, files = [], tags = [], related: relatedPrompts = [], similarPrompts = [] } = data;
   const source = sources?.find((s: any) => s.id === prompt.sourceId);
   const project = projects?.find((p: any) => p.id === prompt.projectId);
 
-  const analysisScores = analysis?.scores ?? [];
+  const scoreLabels = {
+    clarity: 'Clarity', specificity: 'Specificity', constraints: 'Constraints',
+    contextEfficiency: 'Context efficiency', ambiguity: 'Focus', optimization: 'Optimization',
+  };
   const strengths: string[] = analysis?.strengths ?? [];
   const weaknesses: string[] = analysis?.weaknesses ?? [];
   const suggestions: string[] = analysis?.suggestions ?? [];
@@ -346,25 +349,14 @@ export function PromptDetailPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                {analysisScores.length > 0 ? (
-                  analysisScores.map((s: any) => (
-                    <ScoreBar
-                      key={s.label}
-                      label={s.label}
-                      score={s.score}
-                      explanation={s.explanation}
-                    />
-                  ))
-                ) : (
-                  <>
-                    <ScoreBar label="Clarity" score={analysis.clarity ?? 0} explanation={analysis.clarityExplanation ?? "How clear the intent is"} />
-                    <ScoreBar label="Specificity" score={analysis.specificity ?? 0} explanation={analysis.specificityExplanation ?? "Level of detail provided"} />
-                    <ScoreBar label="Constraints" score={analysis.constraints ?? 0} explanation={analysis.constraintsExplanation ?? "Boundaries and limitations defined"} />
-                    <ScoreBar label="Context Efficiency" score={analysis.contextEfficiency ?? 0} explanation={analysis.contextEfficiencyExplanation ?? "Token usage vs information density"} />
-                    <ScoreBar label="Ambiguity" score={analysis.ambiguity ?? 0} explanation={analysis.ambiguityExplanation ?? "Lower is more ambiguous"} />
-                    <ScoreBar label="Optimization" score={analysis.optimization ?? 0} explanation={analysis.optimizationExplanation ?? "Overall optimization potential"} />
-                  </>
-                )}
+                {Object.entries(analysis.scores).map(([key, result]) => (
+                  <ScoreBar
+                    key={key}
+                    label={scoreLabels[key as keyof typeof scoreLabels]}
+                    score={result.score}
+                    explanation={result.explanation}
+                  />
+                ))}
               </div>
             )}
           </div>
@@ -513,11 +505,11 @@ export function PromptDetailPage() {
               <div className="flex flex-wrap gap-2">
                 {tags.slice(0, tags.length > 8 ? 6 : tags.length).map((t: any) => (
                   <span
-                    key={t.id}
+                    key={t}
                     className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-800/50 px-2 py-0.5 text-xs text-zinc-400"
                   >
                     <Hash className="h-3 w-3 text-zinc-600" />
-                    {t.tag}
+                    {t}
                   </span>
                 ))}
                 {tags.length > 8 && (
@@ -529,12 +521,12 @@ export function PromptDetailPage() {
             </div>
           )}
 
-          {/* Related prompts (same session) */}
+          {/* Related prompts */}
           {relatedPrompts.length > 0 && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-5">
               <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
                 <Layers className="h-3.5 w-3.5" />
-                Related Prompts (Same Session)
+                Related Prompts
               </h3>
               <ul className="space-y-2">
                 {relatedPrompts.map((rp: any) => (

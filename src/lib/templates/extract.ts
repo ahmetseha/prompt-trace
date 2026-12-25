@@ -295,7 +295,7 @@ export function extractTemplates(prompts: Prompt[]): ExtractedTemplate[] {
         title,
         normalizedPattern: pattern,
         description,
-        sourcePromptIds: clusterPrompts.map((p) => p.id),
+        sourcePromptIds: clusterPrompts.sort((a, b) => (b.successScore ?? 0) - (a.successScore ?? 0)).map((p) => p.id),
         reuseScore: avgReuse,
         category: category === 'unknown' ? null : (category as PromptCategory),
       });

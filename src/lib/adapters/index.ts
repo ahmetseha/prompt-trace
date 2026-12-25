@@ -32,7 +32,7 @@ export const adapters: Record<string, SourceAdapter> = {
 };
 
 export function getAdapter(type: string): SourceAdapter | undefined {
-  return adapters[type];
+  return Object.hasOwn(adapters, type) ? adapters[type] : undefined;
 }
 
 export function getAllAdapters(): SourceAdapter[] {

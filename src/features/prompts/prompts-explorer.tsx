@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState, useMemo } from "react";
 import { SearchX } from "lucide-react";
 import type { Prompt, Source, Project, PromptFile } from "@/lib/types";
@@ -17,6 +18,8 @@ export function PromptsExplorer({
   projects,
   promptFiles,
 }: PromptsExplorerProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [visible, setVisible] = useState(50);
   const [filters, setFilters] = useState<PromptFilterValues>({
     search: "",
     source: "",
@@ -24,7 +27,7 @@ export function PromptsExplorer({
     model: "",
     project: "",
     sort: "newest",
-    quality: "",
+    quality: searchParams.get("quality") ?? "",
     intent: "",
   });
 
@@ -151,7 +154,11 @@ export function PromptsExplorer({
     <div className="space-y-6">
       <PromptFilters
         filters={filters}
-        onChange={setFilters}
+        onChange={next => {
+          setFilters(next);
+          setVisible(50);
+          setSearchParams(next.quality ? { quality: next.quality } : {}, { replace: true });
+        }}
         sources={sources.map((s) => ({ id: s.id, name: s.name }))}
         categories={uniqueCategories}
         models={uniqueModels}
@@ -180,7 +187,7 @@ export function PromptsExplorer({
         </div>
       ) : (
         <div className="space-y-2">
-          {filtered.map((prompt) => {
+          {filtered.slice(0, visible).map((prompt) => {
             const source = prompt.sourceId
               ? sourceMap[prompt.sourceId]
               : undefined;
@@ -194,10 +201,16 @@ export function PromptsExplorer({
                 prompt={prompt}
                 projectName={project?.name ?? "Unknown"}
                 sourceType={source?.type ?? "json-import"}
-                fileCount={fileCountMap[prompt.id] ?? 0}
+                fileCount={prompt.fileChangeCount ?? fileCountMap[prompt.id] ?? 0}
               />
             );
           })}
+          {filtered.length > visible && (
+            <button className="w-full rounded-lg bg-zinc-800 py-3 text-sm hover:bg-zinc-700"
+              onClick={() => setVisible(visible + 50)}>
+              Show more ({filtered.length - visible} remaining)
+            </button>
+          )}
         </div>
       )}
     </div>

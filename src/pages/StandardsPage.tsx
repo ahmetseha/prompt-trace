@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { PageLoader } from '@/components/page-loader';
+import { PageLoader, LoadError } from '@/components/page-loader';
 import { api } from '@/lib/api';
 import { Shield, Copy, Check, AlertTriangle } from 'lucide-react';
 import { useState, useCallback } from 'react';
@@ -214,6 +214,7 @@ export function StandardsPage() {
   });
 
   if (isLoading) return <PageLoader />;
+  if (!standards) return <LoadError />;
 
   const NOISE_TITLE_PATTERNS = ['unknown', 'general', '[placeholder]', '[string]'];
   const list = (Array.isArray(standards) ? standards : []).filter((s) => {

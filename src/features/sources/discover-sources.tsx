@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useScan } from '@/components/auto-scan';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { RefreshCw, Loader2, Check, Terminal, Code, Code2, Cpu, Wind, Zap, Bot, Sparkles, Globe, Bird, Compass, SquareTerminal, Braces } from "lucide-react";
 
 interface DetectedSource {
@@ -8,63 +10,15 @@ interface DetectedSource {
 }
 
 export function DiscoverSources({ hasExistingSources }: { hasExistingSources: boolean }) {
-  const [sources, setSources] = useState<DetectedSource[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [scanning, setScanning] = useState<string | null>(null);
-  const [results, setResults] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    fetch("/api/ingest")
-      .then((r) => r.json())
-      .then((d) => setSources(d.sources ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  async function handleScan(adapterId: string) {
-    setScanning(adapterId);
-    try {
-      const res = await fetch("/api/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceType: adapterId }),
-      });
-      const data = await res.json();
-      if (data.promptsIngested > 0) {
-        setResults((r) => ({ ...r, [adapterId]: `${data.promptsIngested} prompts ingested` }));
-        setTimeout(() => window.location.reload(), 1500);
-      } else {
-        setResults((r) => ({ ...r, [adapterId]: "No prompts found" }));
-      }
-    } catch {
-      setResults((r) => ({ ...r, [adapterId]: "Scan failed" }));
-    } finally {
-      setScanning(null);
-    }
-  }
-
-  async function handleScanAll() {
-    setScanning("all");
-    let total = 0;
-    for (const src of sources.filter((s) => s.available)) {
-      try {
-        const res = await fetch("/api/ingest", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sourceType: src.adapterId }),
-        });
-        const data = await res.json();
-        total += data.promptsIngested || 0;
-      } catch { /* skip */ }
-    }
-    setScanning(null);
-    if (total > 0) {
-      setResults({ all: `${total} prompts ingested` });
-      setTimeout(() => window.location.reload(), 1500);
-    } else {
-      setResults({ all: "No prompts found" });
-    }
-  }
+  const { data, isLoading: loading, error: discoveryError } = useQuery({
+    queryKey: ['discovery'], queryFn: api.discoverSources,
+  });
+  const sources: DetectedSource[] = data?.sources ?? [];
+  const { busy, variables, mutate, error, data: message } = useScan();
+  const scanning = busy ? variables ?? 'busy' : null;
+  const results: Record<string, string> = variables && message ? { [variables]: message } : {};
+  const handleScan = (id: string) => mutate(id);
+  const handleScanAll = () => mutate('all');
 
   const iconMap: Record<string, React.ElementType> = {
     "claude-code": Terminal,
@@ -115,6 +69,7 @@ export function DiscoverSources({ hasExistingSources }: { hasExistingSources: bo
         )}
       </div>
 
+      {(error || discoveryError) && <p role="alert" className="text-sm text-red-400">{(error || discoveryError)?.message}</p>}
       {results.all && (
         <div className="rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400 flex items-center gap-2">
           <Check className="h-3.5 w-3.5" />
@@ -160,7 +115,7 @@ export function DiscoverSources({ hasExistingSources }: { hasExistingSources: bo
                 </div>
                 <div>
                   <p className="text-sm text-zinc-400 truncate">{src.name}</p>
-                  <p className="text-[11px] text-zinc-600">Not installed</p>
+                  <p className="text-[11px] text-zinc-600">No history detected</p>
                 </div>
               </div>
             </div>

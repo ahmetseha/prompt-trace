@@ -21,7 +21,7 @@ export interface PromptOutcome {
 function significantWords(text: string): Set<string> {
   const words = text
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 4);
   return new Set(words);
@@ -47,11 +47,14 @@ export function analyzeOutcomes(
   sessionPrompts: Prompt[],
   allPrompts: Prompt[],
   promptFiles: PromptFile[],
+  repeated?: boolean,
 ): PromptOutcome {
   const ts = prompt.timestamp ?? 0;
 
   // ---- fileChangeCount ----
-  const fileChangeCount = promptFiles.length;
+  const fileChangeCount = prompt.fileChangeCount ?? new Set(promptFiles
+    .filter(f => !['read', 'grep', 'glob'].includes(f.actionType?.toLowerCase() ?? ''))
+    .map(f => f.filePath)).size;
 
   // ---- followUpCount ----
   const followUps = sessionPrompts.filter(
@@ -72,7 +75,7 @@ export function analyzeOutcomes(
   }
   // Boost if follow-ups touched files (productive)
   const productiveFollowUps = followUps.filter(
-    (p) => (p.successScore ?? 0) > 0.4,
+    (p) => (p.successScore ?? 0) > 40,
   ).length;
   if (productiveFollowUps > 0) {
     sessionContinuationScore = Math.min(
@@ -83,10 +86,10 @@ export function analyzeOutcomes(
 
   // ---- repeatedLater ----
   const promptWords = significantWords(prompt.promptText ?? '');
-  let repeatedLater = false;
-  if (promptWords.size > 0) {
+  let repeatedLater = repeated ?? false;
+  if (repeated === undefined && promptWords.size > 0) {
     for (const other of allPrompts) {
-      if (other.id === prompt.id) continue;
+      if (other.id === prompt.id || (other.timestamp ?? 0) <= ts || other.projectId !== prompt.projectId) continue;
       if (other.sessionId === prompt.sessionId) continue; // must be different session
       const otherWords = significantWords(other.promptText ?? '');
       if (wordOverlap(promptWords, otherWords) > 0.5) {
@@ -148,4 +151,33 @@ export function analyzeOutcomes(
     abandonmentRisk,
     summary,
   };
+}
+
+// Only compare later prompts that share at least one significant word.
+export function findRepeats(prompts: Prompt[]) {
+  const repeats = new Set<string>();
+  const index = new Map<string, Prompt[]>();
+  const words = new Map<Prompt, Set<string>>();
+  for (const prompt of [...prompts].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))) {
+    const tokens = significantWords(prompt.promptText ?? '');
+    words.set(prompt, tokens);
+    const seen = new Set<Prompt>();
+    for (const token of tokens) {
+      const key = prompt.projectId + ':' + token;
+      const later = index.get(key) ?? [];
+      if (!repeats.has(prompt.id)) {
+        for (const other of later) {
+          if (seen.has(other) || other.sessionId === prompt.sessionId || other.timestamp === prompt.timestamp) continue;
+          seen.add(other);
+          if (wordOverlap(tokens, words.get(other)!) > 0.5) {
+            repeats.add(prompt.id);
+            break;
+          }
+        }
+      }
+      later.push(prompt);
+      index.set(key, later);
+    }
+  }
+  return repeats;
 }

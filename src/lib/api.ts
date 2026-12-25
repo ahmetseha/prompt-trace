@@ -2,14 +2,17 @@ const BASE = '';
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${url}`, init);
-  if (!res.ok) throw new Error(`API error: ${res.status}`);
-  return res.json();
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { error?: string } | null;
+    throw new Error(body?.error || 'API error ' + res.status);
+  }
+  return res.json() as Promise<T>;
 }
 
 export const api = {
   getStats: () => fetchJson<any>('/api/stats'),
   getPrompts: async (params?: Record<string, string>) => {
-    const merged = { limit: '10000', ...params };
+    const merged = { limit: 'all', ...params };
     const qs = '?' + new URLSearchParams(merged).toString();
     const data = await fetchJson<any>(`/api/prompts${qs}`);
     return data.prompts ?? data;
@@ -22,7 +25,7 @@ export const api = {
   getSessionById: (id: string) => fetchJson<any>(`/api/sessions/${id}`),
   getProjects: async () => {
     const data = await fetchJson<any>('/api/projects');
-    return data.projects ?? data;
+    return (data.projects ?? data) as import('./types').Project[];
   },
   getProjectById: (id: string) => fetchJson<any>(`/api/projects/${id}`),
   getTemplates: async () => {
@@ -43,9 +46,9 @@ export const api = {
   }),
   discoverSources: async () => {
     const data = await fetchJson<any>('/api/ingest');
-    return data.sources ?? data;
+    return data;
   },
-  getPromptAnalysis: (id: string) => fetchJson<any>(`/api/prompts/${id}/analysis`),
+  getPromptAnalysis: async (id: string) => (await fetchJson<{ analysis: import('./analysis').PromptAnalysis }>(`/api/prompts/${id}/analysis`)).analysis,
   getPromptOutcomes: (id: string) => fetchJson<any>(`/api/prompts/${id}/outcomes`),
   getOpportunities: () => fetchJson<any>('/api/overview/opportunities'),
   getPacks: async () => {

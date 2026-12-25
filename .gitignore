@@ -32,3 +32,5 @@ drizzle/
 # typescript
 tsconfig.tsbuildinfo
 dist/
+server-dist/
+*.tgz

@@ -10,3 +10,12 @@ export function PageLoader() {
     </div>
   );
 }
+
+export function LoadError() {
+  return (
+    <div role="alert" className="space-y-3 py-24 text-center text-sm">
+      <p>Unable to load this page. Check the PromptTrace server.</p>
+      <button onClick={() => window.location.reload()} className="rounded-lg bg-indigo-600 px-4 py-2">Retry</button>
+    </div>
+  );
+}

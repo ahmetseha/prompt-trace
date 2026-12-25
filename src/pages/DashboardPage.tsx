@@ -37,12 +37,6 @@ export function DashboardPage() {
     queryFn: api.getTemplates,
   });
 
-  const { data: opportunities } = useQuery({
-    queryKey: ['opportunities'],
-    queryFn: api.getOpportunities,
-    retry: 1,
-  });
-
   const isLoading = statsLoading || promptsLoading || templatesLoading;
 
   if (isLoading) return <PageLoader />;
@@ -64,6 +58,17 @@ export function DashboardPage() {
     );
   }
 
+  if (stats.totalPrompts === 0) {
+    return (
+      <section className="mx-auto max-w-xl py-24 text-center">
+        <Plug className="mx-auto mb-4 h-8 w-8 text-indigo-400" />
+        <h2 className="text-xl font-semibold">Connect your first AI tool</h2>
+        <p className="my-4 text-sm text-zinc-400">Scan local conversations to explore your prompts, sessions and reusable templates.</p>
+        <Link className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm hover:bg-indigo-500" to="/dashboard/sources">Explore sources</Link>
+      </section>
+    );
+  }
+
   const allPrompts = prompts as Prompt[];
   const allTemplates = templates as TemplateCandidate[];
 
@@ -72,31 +77,16 @@ export function DashboardPage() {
     .map(([category, count]: [string, any]) => ({ category, count }))
     .sort((a: any, b: any) => b.count - a.count);
 
-  // Compute opportunity data from local data as fallback
-  const weakPrompts = allPrompts.filter(
-    (p) => (p.successScore ?? 0) < 40 || (p.reuseScore ?? 0) < 30
-  );
-  const strongTemplates = allTemplates.filter(
-    (t) => (t.reuseScore ?? 0) >= 0.7
-  );
-
-  // Compute weekly trend from promptsByDay
-  const days = stats.promptsByDay || [];
-  const thisWeekDays = days.slice(-7);
-  const lastWeekDays = days.slice(-14, -7);
-  const thisWeekAvg = thisWeekDays.length > 0
-    ? Math.round(thisWeekDays.reduce((s: number, d: any) => s + d.count, 0) / thisWeekDays.length)
-    : 0;
-  const lastWeekAvg = lastWeekDays.length > 0
-    ? Math.round(lastWeekDays.reduce((s: number, d: any) => s + d.count, 0) / lastWeekDays.length)
-    : 0;
-  const trendDiff = thisWeekAvg - lastWeekAvg;
-
-  // Use API opportunities if available, otherwise use computed
-  const oppWeakCount = opportunities?.weakPromptCount ?? weakPrompts.length;
-  const oppStrongCount = opportunities?.strongTemplateCount ?? strongTemplates.length;
-  const oppTrendValue = opportunities?.trendValue ?? trendDiff;
-  const oppTrendLabel = opportunities?.trendLabel ?? 'prompts/day vs last week';
+  const oppWeakCount = allPrompts.filter(p => (p.successScore ?? 100) < 40).length;
+  const oppStrongCount = allTemplates.filter(t =>
+    (t.reuseScore ?? 0) >= 70 && (t.normalizedPattern ?? '').length >= 15
+  ).length;
+  const now = Date.now();
+  const week = 7 * 86400000;
+  const recentCount = allPrompts.filter(p => p.timestamp && p.timestamp <= now && p.timestamp > now - week).length;
+  const previousCount = allPrompts.filter(p => p.timestamp && p.timestamp <= now - week && p.timestamp > now - 2 * week).length;
+  const oppTrendValue = recentCount - previousCount;
+  const oppTrendLabel = 'prompts in the last 7 days vs prior 7';
 
   // Top reusable templates - sorted by score desc, skip short patterns
   const topTemplates = [...allTemplates]
@@ -122,37 +112,35 @@ export function DashboardPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <StatsCard
           title="Total Prompts"
-          value={stats.totalPrompts || "--"}
+          value={stats.totalPrompts ?? 0}
           icon={MessageSquare}
-          trend={{ value: 12, label: "vs last week" }}
         />
         <StatsCard
           title="Sessions"
-          value={stats.totalSessions || "--"}
+          value={stats.totalSessions ?? 0}
           icon={Clock}
           description="Across all sources"
         />
         <StatsCard
           title="Projects"
-          value={stats.totalProjects || "--"}
+          value={stats.totalProjects ?? 0}
           icon={FolderOpen}
           description="Active projects tracked"
         />
         <StatsCard
           title="Sources"
-          value={stats.totalSources || "--"}
+          value={stats.totalSources ?? 0}
           icon={Plug}
           description="Connected AI tools"
         />
         <StatsCard
           title="Avg Reuse Score"
-          value={stats.avgReuseScore ? `${Math.round(stats.avgReuseScore)}%` : "--"}
+          value={stats.totalPrompts ? `${Math.round(stats.avgReuseScore)}%` : "--"}
           icon={Target}
-          trend={{ value: 5, label: "improving" }}
         />
         <StatsCard
-          title="Success Rate"
-          value={stats.avgSuccessScore ? `${Math.round(stats.avgSuccessScore)}%` : "--"}
+          title="Avg Success Score"
+          value={stats.totalPrompts ? `${Math.round(stats.avgSuccessScore)}%` : "--"}
           icon={TrendingUp}
           description="Estimated from heuristics"
         />
@@ -163,7 +151,7 @@ export function DashboardPage() {
         <h2 className="mb-3 text-sm font-medium text-zinc-300">Optimization Opportunities</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <Link
-            to="/dashboard/prompts?maxSuccessScore=40"
+            to="/dashboard/prompts?quality=weak"
             className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-700"
           >
             <div className="flex items-center justify-between">
@@ -174,7 +162,7 @@ export function DashboardPage() {
               {oppWeakCount}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
-              Prompts with low optimization score
+              Estimated success below 40%
             </p>
           </Link>
 
@@ -190,13 +178,13 @@ export function DashboardPage() {
               {oppStrongCount}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
-              High-score templates ready to reuse
+              Reuse score of 70% or higher
             </p>
           </Link>
 
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-zinc-400">Improvement Trend</p>
+              <p className="text-xs font-medium text-zinc-400">Activity Change</p>
               <TrendingUp className="h-4 w-4 text-indigo-400" />
             </div>
             <p className="mt-3 text-2xl font-semibold tracking-tight text-zinc-100">
@@ -233,7 +221,7 @@ export function DashboardPage() {
           </div>
           <div className="space-y-2.5">
             {topTemplates.map((t) => {
-              const pct = Math.round((t.reuseScore ?? 0) * 100);
+              const pct = Math.round(t.reuseScore ?? 0);
               return (
                 <div key={t.id} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
@@ -268,7 +256,7 @@ export function DashboardPage() {
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-medium">Prompts Needing Improvement</h3>
-              <p className="mt-0.5 text-xs text-zinc-500">Lowest optimization scores</p>
+              <p className="mt-0.5 text-xs text-zinc-500">Lowest estimated success scores</p>
             </div>
           </div>
           <div className="space-y-2">

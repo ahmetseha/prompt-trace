@@ -1,4 +1,4 @@
-import { PageLoader } from '@/components/page-loader';
+import { PageLoader, LoadError } from '@/components/page-loader';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { truncate } from '@/lib/utils';
 import { BarChart3, Repeat2, Zap, Link2 } from 'lucide-react';
 import type { Prompt, PromptCategory } from '@/lib/types';
-import { analyzeOutcomes } from '@/lib/analysis/outcomes';
+import { analyzeOutcomes, findRepeats } from '@/lib/analysis/outcomes';
 import type { PromptOutcome } from '@/lib/analysis/outcomes';
 
 interface PromptWithOutcome {
@@ -29,10 +29,10 @@ function computeOutcomes(prompts: Prompt[]): PromptWithOutcome[] {
     arr.sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));
   }
 
+  const repeats = findRepeats(prompts);
   return prompts.map((p) => {
     const sessionPrompts = bySession.get(p.sessionId ?? '__none__') ?? [];
-    // No file data client-side, pass empty array
-    const outcome = analyzeOutcomes(p, sessionPrompts, prompts, []);
+    const outcome = analyzeOutcomes(p, sessionPrompts, prompts, [], repeats.has(p.id));
     return { prompt: p, outcome };
   });
 }
@@ -142,7 +142,7 @@ function SectionCard({
 
 export function OutcomesPage() {
   const { data: prompts, isLoading } = useQuery({
-    queryKey: ['prompts', 'all'],
+    queryKey: ['prompts'],
     queryFn: () => api.getPrompts(),
   });
 
@@ -197,6 +197,7 @@ export function OutcomesPage() {
   }, [prompts]);
 
   if (isLoading) return <PageLoader />;
+  if (!prompts) return <LoadError />;
 
   const totalPrompts = Array.isArray(prompts) ? prompts.length : 0;
 
@@ -211,7 +212,7 @@ export function OutcomesPage() {
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           {
             label: 'Effective Patterns',

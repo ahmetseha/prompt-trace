@@ -1,5 +1,8 @@
+import { db } from '../../src/lib/db';
+import { promptFiles, prompts as promptTable } from '../../src/lib/db/schema';
+import { eq, getTableColumns } from 'drizzle-orm';
 import { Router } from 'express';
-import { getProjects, getProjectById, getProjectStats, getPrompts, getSessions, getPromptFiles } from '../../src/lib/db/queries';
+import { getProjects, getProjectById, getProjectStats, getPrompts, getSessions } from '../../src/lib/db/queries';
 
 export const projectsRouter = Router();
 
@@ -29,17 +32,13 @@ projectsRouter.get('/:id', async (req, res) => {
     }
 
     const stats = await getProjectStats(id);
-    const promptsResult = await getPrompts({ projectIds: [id] });
+    const promptsResult = await getPrompts({ projectIds: [id], pageSize: Number.MAX_SAFE_INTEGER });
     const allSessions = await getSessions();
     const sessions = allSessions.filter(s => s.projectId === id);
 
-    // Get files for prompts in this project
-    const files = [];
-    for (const p of promptsResult.prompts.slice(0, 50)) {
-      const pFiles = await getPromptFiles(p.id);
-      files.push(...pFiles);
-    }
-
+    const files = db.select(getTableColumns(promptFiles)).from(promptFiles)
+      .innerJoin(promptTable, eq(promptFiles.promptId, promptTable.id))
+      .where(eq(promptTable.projectId, id)).all();
     res.json({ project, stats, prompts: promptsResult.prompts, sessions, files });
   } catch (error) {
     console.error('Failed to fetch project:', error);

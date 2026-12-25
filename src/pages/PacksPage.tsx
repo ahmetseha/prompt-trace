@@ -1,4 +1,4 @@
-import { PageLoader } from "@/components/page-loader";
+import { PageLoader, LoadError } from "@/components/page-loader";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CategoryBadge } from "@/components/category-badge";
@@ -206,13 +206,14 @@ export function PacksPage() {
   });
 
   if (isLoading) return <PageLoader />;
+  if (!allPacks) return <LoadError />;
 
   const packs = [...(allPacks || [])]
     .filter((p: any) => {
       const score = p.score ?? 0;
       const steps = parseSteps(p);
       if (score < 10) return false;
-      if (steps.length < 3) return false;
+      if (steps.length < 2) return false;
       return true;
     })
     .sort((a: any, b: any) => {

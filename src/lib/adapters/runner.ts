@@ -1,3 +1,4 @@
+import path from "node:path";
 import { createHash } from "crypto";
 import { getAdapter, getAllAdapters, type ParsedPrompt } from "./index";
 import { classifyPrompt } from "@/lib/classification";
@@ -23,6 +24,7 @@ export interface IngestResult {
   promptsIngested: number;
   sessionsCreated: number;
   projectsFound: number;
+  unchanged?: boolean;
   errors: string[];
 }
 
@@ -153,8 +155,7 @@ export function transformParsedData(
       existing.firstSeen = Math.min(existing.firstSeen, p.timestamp);
       existing.lastSeen = Math.max(existing.lastSeen, p.timestamp);
     } else {
-      const projName = p.projectName || "unknown";
-      const id = stableId("proj", projName);
+      const id = stableId("proj", p.projectPath ? path.resolve(p.projectPath) : sourceId + ":" + key);
       projectMap.set(key, {
         name: p.projectName || "unknown",
         path: p.projectPath || key,
@@ -186,20 +187,20 @@ export function transformParsedData(
       startedAt: number;
       endedAt: number;
       promptCount: number;
-      models: Set<string>;
+      models: Map<string, number>;
       title: string | null;
     }
   >();
   const sessionIdMap = new Map<string, string>(); // externalSessionId -> internal id
 
   for (const p of parsed) {
-    const sessKey = p.sessionId || "unknown";
+    const sessKey = p.sessionId || "unknown:" + (p.projectPath || p.projectName || "");
     const existing = sessionMap.get(sessKey);
     if (existing) {
       existing.startedAt = Math.min(existing.startedAt, p.timestamp);
       existing.endedAt = Math.max(existing.endedAt, p.timestamp);
       existing.promptCount++;
-      if (p.model) existing.models.add(p.model);
+      if (p.model) existing.models.set(p.model, (existing.models.get(p.model) ?? 0) + 1);
     } else {
       const id = stableId("sess", `${sourceId}:${sessKey}`);
       const sessionTitle = (p.rawMetadata?.sessionTitle as string) || null;
@@ -208,7 +209,7 @@ export function transformParsedData(
         startedAt: p.timestamp,
         endedAt: p.timestamp,
         promptCount: 1,
-        models: new Set(p.model ? [p.model] : []),
+        models: new Map(p.model ? [[p.model, 1]] : []),
         title: sessionTitle,
       });
       sessionIdMap.set(sessKey, id);
@@ -217,7 +218,7 @@ export function transformParsedData(
 
   // Generate fallback titles from first prompt text in each session
   for (const p of parsed) {
-    const sessKey = p.sessionId || "unknown";
+    const sessKey = p.sessionId || "unknown:" + (p.projectPath || p.projectName || "");
     const sess = sessionMap.get(sessKey);
     if (sess && !sess.title) {
       // Use first 60 chars of prompt as title
@@ -240,7 +241,7 @@ export function transformParsedData(
       promptCount: data.promptCount,
       modelSummaryJson:
         data.models.size > 0
-          ? JSON.stringify(Object.fromEntries([...data.models].map((m) => [m, 1])))
+          ? JSON.stringify(Object.fromEntries(data.models))
           : null,
       metadataJson: null,
       createdAt: now,
@@ -253,12 +254,16 @@ export function transformParsedData(
   const promptFiles: PromptFile[] = [];
   const promptTags: PromptTag[] = [];
 
+  const occurrences = new Map<string, number>();
   for (let idx = 0; idx < parsed.length; idx++) {
     const p = parsed[idx];
-    const promptId = stableId("p", `${sourceId}:${p.sessionId || ""}:${p.timestamp}:${idx}:${p.promptText.slice(0, 80)}`);
+    const key = JSON.stringify([sourceId, p.sessionId, p.projectPath, p.externalId || [p.timestamp, p.promptText]]);
+    const occurrence = occurrences.get(key) ?? 0;
+    occurrences.set(key, occurrence + 1);
+    const promptId = stableId("p", key + ":" + occurrence);
     const projectKey = p.projectPath || p.projectName || "unknown";
     const projectId = projectIdMap.get(projectKey) || null;
-    const sessionInternalId = sessionIdMap.get(p.sessionId || "unknown") || null;
+    const sessionInternalId = sessionIdMap.get(p.sessionId || "unknown:" + (p.projectPath || p.projectName || "")) || null;
 
     // Classify
     const { category, intent } = classifyPrompt(p.promptText);
@@ -268,7 +273,10 @@ export function transformParsedData(
       promptText: p.promptText,
       category,
       intent,
-      filesCount: p.filesTouched?.length || 0,
+      filesCount: new Set(p.filesTouched?.filter(file =>
+        !(p.rawMetadata?.fileActions as {filePath: string; action: string}[] | undefined)
+          ?.some(f => f.filePath === file && ['read', 'grep', 'glob'].includes(f.action))
+      )).size,
       responsePreview: p.responsePreview,
     });
 

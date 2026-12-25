@@ -1,36 +1,32 @@
-import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from 'react';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+
+export function useScan() {
+  const client = useQueryClient();
+  const busy = useIsMutating({ mutationKey: ['scan'] }) > 0;
+  const mutation = useMutation({
+    mutationKey: ['scan'],
+    mutationFn: async (type: string) => {
+      const result = await api.ingestSource(type);
+      if (result.errors?.length) throw new Error(result.errors.join(' ? '));
+      return result.message ?? (result.unchanged ? 'Library up to date' :
+        result.promptsIngested ? result.promptsIngested + ' prompts refreshed' : 'No history found');
+    },
+    onSettled: () => client.invalidateQueries(),
+  });
+  return { ...mutation, busy };
+}
 
 export function AutoScan() {
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const queryClient = useQueryClient();
-
+  const { data } = useQuery({ queryKey: ['discovery'], queryFn: api.discoverSources });
+  const { mutate, busy, error } = useScan();
   useEffect(() => {
-    async function scan() {
-      try {
-        // Discover available sources dynamically
-        const discRes = await fetch("/api/ingest");
-        const discData = await discRes.json();
-        const sources = (discData.sources || discData || [])
-          .filter((s: { available: boolean }) => s.available)
-          .map((s: { adapterId: string }) => s.adapterId);
-
-        for (const src of sources) {
-          await fetch("/api/ingest", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sourceType: src }),
-          });
-        }
-        queryClient.invalidateQueries();
-      } catch {
-        // Background scan failure is fine
-      }
-    }
-
-    intervalRef.current = setInterval(scan, 60_000);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [queryClient]);
-
-  return null;
+    if (!data?.autoScan || busy) return;
+    const timer = setInterval(() => {
+      if (!document.hidden && localStorage.getItem('autoScan') !== 'off') mutate('all');
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [data?.autoScan, busy, mutate]);
+  return error ? <div role="alert" className="fixed bottom-4 right-4 max-w-sm rounded-lg bg-red-950 p-3 text-sm text-red-200">Background scan failed. {error.message}</div> : null;
 }

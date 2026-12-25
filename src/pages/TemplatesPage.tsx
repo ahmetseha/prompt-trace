@@ -1,4 +1,4 @@
-import { PageLoader } from "@/components/page-loader";
+import { PageLoader, LoadError } from "@/components/page-loader";
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CategoryBadge } from '@/components/category-badge';
@@ -10,7 +10,7 @@ import type { TemplateCandidate } from '@/lib/types';
 type SortOption = 'score' | 'used' | 'newest';
 
 function exportTemplateMarkdown(template: TemplateCandidate) {
-  const reusePercent = template.reuseScore != null ? Math.round(template.reuseScore * 100) : 0;
+  const reusePercent = template.reuseScore != null ? Math.round(template.reuseScore) : 0;
   const md = `# ${template.title}\n\n## When to Use\n${template.description ?? ''}\n\n## Pattern\n\`\`\`\n${template.normalizedPattern ?? ''}\n\`\`\`\n\n## Reuse Score\n${reusePercent}%\n`;
   navigator.clipboard.writeText(md);
 }
@@ -27,7 +27,7 @@ function getSourcePromptIds(template: TemplateCandidate): string[] {
 function EnrichedTemplateCard({ template }: { template: TemplateCandidate }) {
   const [copied, setCopied] = useState(false);
   const sourcePromptIds = getSourcePromptIds(template);
-  const reusePercent = template.reuseScore != null ? Math.round(template.reuseScore * 100) : 0;
+  const reusePercent = template.reuseScore != null ? Math.round(template.reuseScore) : 0;
 
   // Fetch the best source prompt (first one as proxy)
   const bestPromptId = sourcePromptIds[0] ?? null;
@@ -141,6 +141,7 @@ export function TemplatesPage() {
   });
 
   if (isLoading) return <PageLoader />;
+  if (!allTemplates) return <LoadError />;
 
   const templates = [...(allTemplates || [])]
     .filter((t: any) => {

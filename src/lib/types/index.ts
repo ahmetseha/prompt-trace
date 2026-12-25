@@ -103,6 +103,7 @@ export interface Prompt {
   responsePreview: string | null;
   model: string | null;
   promptLength: number | null;
+  fileChangeCount?: number;
   category: PromptCategory | null;
   intent: PromptIntent | null;
   tokenEstimate: number | null;
