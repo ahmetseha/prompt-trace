@@ -1,3 +1,4 @@
+import { OptimizeLink, SavedTemplates } from "@/components/reuse";
 import { PageLoader, LoadError } from "@/components/page-loader";
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -62,7 +63,7 @@ function EnrichedTemplateCard({ template }: { template: TemplateCandidate }) {
         </div>
       </div>
 
-      {/* Normalized pattern */}
+      <OptimizeLink template text={template.normalizedPattern ?? ""} label="Use template"/>
       {template.normalizedPattern && (
         <div className="mt-3 rounded-lg bg-zinc-950 px-3 py-2.5 overflow-x-auto">
           <pre className="text-xs font-mono text-zinc-400 whitespace-pre-wrap break-words leading-relaxed">
@@ -169,9 +170,10 @@ export function TemplatesPage() {
 
   return (
     <div className="space-y-6">
+      <SavedTemplates/>
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">Templates</h1>
+          <h1 className="text-lg font-semibold text-zinc-100">Detected patterns</h1>
           <p className="mt-1 text-sm text-zinc-500">
             {templates.length} reusable prompt pattern{templates.length !== 1 ? 's' : ''} extracted from your history
           </p>

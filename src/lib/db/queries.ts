@@ -1,3 +1,4 @@
+import { quality } from '../analysis/coach';
 import { eq, desc, asc, sql, like, and, or, count, avg, sum, inArray } from 'drizzle-orm';
 import { db } from './index';
 import * as schema from './schema';
@@ -117,6 +118,14 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 // Prompts
 // ---------------------------------------------------------------------------
 
+function writingScore(p: Prompt) {
+  try {
+    const cached = JSON.parse(p.metadataJson ?? '{}')?.writingScore;
+    if (typeof cached === 'number') return cached;
+  } catch { /* Legacy metadata may be unstructured. */ }
+  return quality(p.promptText ?? '');
+}
+
 export async function getPrompts(
   filters?: Partial<FilterState>,
 ): Promise<{ prompts: Prompt[]; total: number }> {
@@ -172,7 +181,7 @@ export async function getPrompts(
       .groupBy(schema.promptFiles.promptId).all();
     const counts = new Map(changes.map(row => [row.id, row.count]));
     const paged = rows.slice(start, start + pageSize).map(p => ({
-      ...p, fileChangeCount: counts.get(p.id) ?? 0,
+      ...p, qualityScore: writingScore(p), fileChangeCount: counts.get(p.id) ?? 0,
     }));
 
     return { prompts: paged, total };

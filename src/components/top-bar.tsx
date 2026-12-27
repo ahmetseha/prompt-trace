@@ -6,11 +6,12 @@ import { RefreshCw, Share2, Check, Loader2 } from "lucide-react";
 const pageTitles: Record<string, { title: string; description: string }> = {
   "/dashboard": {
     title: "Overview",
-    description: "Your AI prompting activity at a glance",
+    description: "Find, improve and reuse your AI prompts",
   },
+  "/dashboard/optimizer": { title: "Prompt Optimizer", description: "Review and refine a draft locally" },
   "/dashboard/prompts": {
-    title: "Library",
-    description: "Your prompt asset library",
+    title: "Prompt Library",
+    description: "Search your history or filter by favorites",
   },
   "/dashboard/sessions": {
     title: "Sessions",
@@ -22,14 +23,14 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   },
   "/dashboard/templates": {
     title: "Templates",
-    description: "Reusable prompt patterns extracted from your history",
+    description: "Saved drafts and patterns from your history",
   },
   "/dashboard/outcomes": {
-    title: "Outcomes",
+    title: "Insights",
     description: "Prompt effectiveness and downstream impact",
   },
   "/dashboard/packs": {
-    title: "Packs",
+    title: "Workflows",
     description: "Reusable prompt workflow sequences",
   },
   "/dashboard/standards": {
@@ -38,7 +39,7 @@ const pageTitles: Record<string, { title: string; description: string }> = {
   },
   "/dashboard/docs": {
     title: "Documentation",
-    description: "How scoring, templates, packs, and standards work",
+    description: "How scoring, templates, workflows, and standards work",
   },
   "/dashboard/sources": {
     title: "Sources",
@@ -93,7 +94,7 @@ export function TopBar() {
       <div>
         <h1 className="text-sm font-semibold">{page.title}</h1>
         {page.description && (
-          <p className="text-xs text-zinc-500">{page.description}</p>
+          <p className="hidden sm:block text-xs text-zinc-400">{page.description}</p>
         )}
       </div>
       <div className="flex items-center gap-2">
@@ -105,7 +106,7 @@ export function TopBar() {
         <button
           onClick={() => mutate('all')}
           disabled={refreshing}
-          className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
         >
           {refreshing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

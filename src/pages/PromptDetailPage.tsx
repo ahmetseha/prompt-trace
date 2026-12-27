@@ -1,3 +1,4 @@
+import { PromptActions } from "@/components/reuse";
 import { PageLoader } from "@/components/page-loader";
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -147,7 +148,7 @@ export function PromptDetailPage() {
 
   const scoreLabels = {
     clarity: 'Clarity', specificity: 'Specificity', constraints: 'Constraints',
-    contextEfficiency: 'Context efficiency', ambiguity: 'Focus', optimization: 'Optimization',
+    contextEfficiency: 'Context efficiency', ambiguity: 'Focus', optimization: 'Writing score',
   };
   const strengths: string[] = analysis?.strengths ?? [];
   const weaknesses: string[] = analysis?.weaknesses ?? [];
@@ -169,6 +170,7 @@ export function PromptDetailPage() {
 
       {/* Prompt text - collapsible if long */}
       <PromptTextBlock text={prompt.promptText ?? ""} />
+      <PromptActions id={prompt.id} text={prompt.promptText ?? ""}/>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left column: metadata + scores + analysis */}
@@ -284,7 +286,7 @@ export function PromptDetailPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between text-sm">
                   <span className="text-zinc-400 flex items-center gap-1" title="Estimated effectiveness based on response length, file changes, prompt clarity, and action orientation">
-                    Success Score
+                    Estimated outcome
                     <Info className="h-3 w-3 text-zinc-600" />
                   </span>
                   <span className="tabular-nums text-zinc-200">

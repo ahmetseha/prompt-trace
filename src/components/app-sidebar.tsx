@@ -11,23 +11,23 @@ import {
   Zap,
   BarChart3,
   Layers,
-  Shield,
+  Sparkles,
   BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navigation = [
-  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Library", href: "/dashboard/prompts", icon: MessageSquare },
+  { group: "Workspace", name: "Overview", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Prompt Library", href: "/dashboard/prompts", icon: MessageSquare },
   { name: "Sessions", href: "/dashboard/sessions", icon: Clock },
   { name: "Projects", href: "/dashboard/projects", icon: FolderOpen },
-  { name: "Outcomes", href: "/dashboard/outcomes", icon: BarChart3 },
-  { name: "Templates", href: "/dashboard/templates", icon: FileText },
-  { name: "Packs", href: "/dashboard/packs", icon: Layers },
-  { name: "Standards", href: "/dashboard/standards", icon: Shield },
-  { name: "Docs", href: "/dashboard/docs", icon: BookOpen },
-  { name: "Sources", href: "/dashboard/sources", icon: Plug },
+  { group: "Improve", name: "Prompt Optimizer", href: "/dashboard/optimizer", icon: Sparkles },
+  { name: "Insights", href: "/dashboard/outcomes", icon: BarChart3 },
+  { group: "Reuse", name: "Templates", href: "/dashboard/templates", icon: FileText },
+  { name: "Workflows", href: "/dashboard/packs", icon: Layers },
+  { group: "Manage", name: "Sources", href: "/dashboard/sources", icon: Plug },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
+  { name: "Help", href: "/dashboard/docs", icon: BookOpen },
 ];
 
 export function AppSidebar({ onSearch }: { onSearch: () => void }) {
@@ -59,10 +59,11 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
           const isActive =
             item.href === "/dashboard"
               ? pathname === "/dashboard"
-              : pathname.startsWith(item.href);
+              : pathname.startsWith(item.href) || (item.name === "Insights" && pathname === "/dashboard/standards");
           return (
+            <div key={item.name} className="contents">
+            {item.group && <div className="hidden md:block px-3 pb-1 pt-4 text-[10px] uppercase tracking-widest text-zinc-500">{item.group}</div>}
             <Link
-              key={item.name}
               to={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
@@ -74,7 +75,7 @@ export function AppSidebar({ onSearch }: { onSearch: () => void }) {
             >
               <item.icon className="h-4 w-4" />
               {item.name}
-            </Link>
+            </Link></div>
           );
         })}
       </nav>

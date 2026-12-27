@@ -53,7 +53,7 @@ export async function ingestSources(types: string[], force = false, basePath?: s
     try {
       const parsed = await parseSource(type, basePath);
       if (!parsed.length) continue;
-      const fingerprint = createHash('sha256').update('2.1.0').update(JSON.stringify(parsed)).digest('hex');
+      const fingerprint = createHash('sha256').update('2.1.0-coach1').update(JSON.stringify(parsed)).digest('hex');
       const metadataJson = JSON.stringify({ fingerprint });
       const old = db.select().from(schema.sources).where(eq(schema.sources.id, sourceId)).get();
       if (!force && old?.metadataJson === metadataJson) {

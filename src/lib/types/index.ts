@@ -94,6 +94,7 @@ export interface Session {
 }
 
 export interface Prompt {
+  qualityScore?: number;
   id: string;
   sourceId: string | null;
   projectId: string | null;

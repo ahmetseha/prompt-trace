@@ -26,12 +26,7 @@ export function PromptsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-white">Library</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Your prompt asset library - search, filter, and discover reusable patterns
-        </p>
-      </div>
+
 
       <PromptsExplorer
         prompts={prompts}

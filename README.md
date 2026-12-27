@@ -1,10 +1,6 @@
 # PromptTrace
 
-Local-first prompt optimization and reuse engine for AI-assisted development.
-
-Scans your AI coding tool histories, classifies every prompt, scores quality, extracts reusable templates, detects workflow patterns, and gives you a dashboard to improve your prompting. All data stays on your machine.
-
-![PromptTrace Dashboard](docs/screenshots/image.png)
+Find prompts in your AI coding history, improve their wording and save reusable templates. PromptTrace runs locally and works without an AI account or API key.
 
 ## Quick Start
 
@@ -12,7 +8,7 @@ Scans your AI coding tool histories, classifies every prompt, scores quality, ex
 npx prompttrace
 ```
 
-That's it. Opens your browser with the dashboard. First run takes ~60s to install dependencies and build. After that, starts in ~3s.
+Use Node.js 22.12+ (22.x), 24.x or 26.x. The package ships with a prebuilt dashboard and server. The CLI opens your browser and scans supported histories by default. Use --no-scan to start with manual imports.
 
 Also works with:
 
@@ -43,7 +39,7 @@ PromptTrace reads local history files from your AI coding tools, then:
 1. **Classifies** every prompt into 14 categories and 8 intents
 2. **Scores** each prompt on clarity, specificity, constraints, reusability, and success
 3. **Extracts** reusable templates from similar prompt patterns
-4. **Detects** workflow sequences (Prompt Packs) from repeated session patterns
+4. **Detects** workflow sequences from repeated session patterns
 5. **Generates** prompt standards from your most effective prompts
 6. **Shows** everything in a local dashboard with search, filters, and charts
 
@@ -71,13 +67,14 @@ PromptTrace reads local history files from your AI coding tools, then:
 
 | Page | What It Shows |
 |------|--------------|
-| **Overview** | Optimization opportunities, weak prompts, top templates, activity trends |
-| **Library** | Searchable prompt library with quality/intent filters, weak/reusable badges |
+| **Overview** | Search, recent prompts, weekly activity and template shortcuts |
+| **Prompt Library** | Filter by project, writing score or favorites. Copy or optimize a prompt directly. |
+| **Prompt Optimizer** | Review English or Turkish prompts with local rules, fill placeholders and compare scores. |
 | **Sessions** | AI interaction sessions as timelines |
 | **Projects** | Per-project prompt patterns and stats |
-| **Outcomes** | Prompt effectiveness: file changes, follow-ups, abandonment risk |
+| **Insights** | Prompt effectiveness: file changes, follow-ups, abandonment risk |
 | **Templates** | Reusable prompt patterns with export, scoring, best examples |
-| **Packs** | Detected workflow sequences (e.g., "Bug Triage Pack", "Refactor & Test Pack") |
+| **Workflows** | Detected workflow sequences (e.g., "Bug Triage Pack", "Refactor & Test Pack") |
 | **Standards** | Best-practice prompt structures extracted from your most effective prompts |
 | **Sources** | Connected AI tools, scan status, discovery |
 | **Settings** | Database management, export, clear data |
@@ -91,7 +88,7 @@ Every prompt gets analyzed with 6 quality scores:
 - **Constraints** - Whether output boundaries are defined
 - **Context Efficiency** - How well context is provided without noise
 - **Ambiguity** - Single clear request vs multiple unfocused ones
-- **Optimization** - Overall quality (weighted average)
+- **Writing score** - Weighted average of the five checks. Historical outcome estimates are separate and cannot confirm task success.
 
 Plus refactor suggestions: strengths, weaknesses, anti-patterns, improved version, template version.
 
@@ -107,7 +104,7 @@ Plus refactor suggestions: strengths, weaknesses, anti-patterns, improved versio
 
 ## Privacy
 
-100% local. No cloud, no accounts, no API keys, no telemetry. Data stored in `~/.prompttrace/data/prompttrace.db`. Open source under MIT.
+100% local. No cloud, no accounts, no API keys, no telemetry. Data stored in `~/.prompttrace/data/prompttrace.db`. Favorites and manually saved templates use browser storage tied to the dashboard address and port. Clearing imported history leaves them intact. Clearing site data removes them. Open source under MIT.
 
 ## Development
 

@@ -1,3 +1,4 @@
+import { useCollection } from "@/components/reuse";
 import { useSearchParams } from 'react-router-dom';
 import { useState, useMemo } from "react";
 import { SearchX } from "lucide-react";
@@ -18,6 +19,7 @@ export function PromptsExplorer({
   projects,
   promptFiles,
 }: PromptsExplorerProps) {
+  const {favorites} = useCollection();
   const [searchParams, setSearchParams] = useSearchParams();
   const [visible, setVisible] = useState(50);
   const [filters, setFilters] = useState<PromptFilterValues>({
@@ -71,17 +73,6 @@ export function PromptsExplorer({
     return map;
   }, [projects]);
 
-  // Filter and sort
-  // Summary counts
-  const weakCount = useMemo(
-    () => prompts.filter((p) => (p.successScore ?? 100) < 40).length,
-    [prompts]
-  );
-  const reusableCount = useMemo(
-    () => prompts.filter((p) => (p.reuseScore ?? 0) > 60).length,
-    [prompts]
-  );
-
   const filtered = useMemo(() => {
     let result = prompts;
 
@@ -113,11 +104,14 @@ export function PromptsExplorer({
 
     if (filters.quality) {
       switch (filters.quality) {
+        case "favorites":
+          result = result.filter(p => favorites.includes(p.id));
+          break;
         case "high":
-          result = result.filter((p) => (p.successScore ?? 0) > 60);
+          result = result.filter((p) => (p.qualityScore ?? 0) > 60);
           break;
         case "weak":
-          result = result.filter((p) => (p.successScore ?? 100) < 40);
+          result = result.filter((p) => (p.qualityScore ?? 100) < 40);
           break;
         case "reusable":
           result = result.filter((p) => (p.reuseScore ?? 0) > 60);
@@ -148,7 +142,9 @@ export function PromptsExplorer({
     }
 
     return sorted;
-  }, [prompts, filters]);
+  }, [prompts, filters, favorites]);
+  const weakCount = filtered.filter(p => (p.qualityScore ?? 100) < 40).length;
+  const reusableCount = filtered.filter(p => (p.reuseScore ?? 0) > 60).length;
 
   return (
     <div className="space-y-6">
@@ -165,12 +161,12 @@ export function PromptsExplorer({
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
       />
 
-      <div className="flex items-center gap-4 text-sm tabular-nums">
+      <div className="flex flex-wrap items-center gap-4 text-sm tabular-nums">
         <span className="text-zinc-500">
           <span className="font-medium">{filtered.length}</span> {filtered.length === 1 ? "prompt" : "prompts"}
         </span>
         {weakCount > 0 && (
-          <span className="text-red-400"><span className="font-medium">{weakCount}</span> weak</span>
+          <span className="text-amber-300"><span className="font-medium">{weakCount}</span> to review</span>
         )}
         {reusableCount > 0 && (
           <span className="text-emerald-400"><span className="font-medium">{reusableCount}</span> reusable</span>
@@ -182,7 +178,7 @@ export function PromptsExplorer({
           <SearchX className="mb-3 h-10 w-10 text-zinc-700" />
           <p className="text-sm text-zinc-400">No prompts match your filters</p>
           <p className="mt-1 text-xs text-zinc-600">
-            Try adjusting your search or clearing filters
+            {filters.quality === "favorites" && !favorites.length ? "Use the star on a prompt to save it in this browser." : "Try adjusting your search or clearing filters"}
           </p>
         </div>
       ) : (

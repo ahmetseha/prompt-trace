@@ -236,9 +236,9 @@ export function PacksPage() {
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">Packs</h1>
+          <h1 className="text-lg font-semibold text-zinc-100">Workflows</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {packs.length} prompt pack{packs.length !== 1 ? "s" : ""} detected
+            {packs.length} workflow{packs.length !== 1 ? "s" : ""} detected
             from your workflow patterns
           </p>
         </div>
@@ -264,12 +264,12 @@ export function PacksPage() {
           <Layers className="h-4 w-4 text-indigo-400 mt-0.5 shrink-0" />
           <div className="text-sm text-zinc-400 leading-relaxed">
             <span className="text-zinc-200 font-medium">
-              What are Prompt Packs?
+              What are workflows?
             </span>{" "}
             Reusable prompt sequences detected from your workflow patterns.
             PromptTrace analyzes your sessions and finds category sequences that
             repeat across multiple sessions, then packages them into reusable
-            packs you can follow for consistent results.
+            workflows you can follow for consistent results.
           </div>
         </div>
       </div>
@@ -277,9 +277,9 @@ export function PacksPage() {
       {packs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-800 py-16 text-center">
           <Layers className="mx-auto h-8 w-8 text-zinc-700 mb-3" />
-          <p className="text-sm text-zinc-500">No packs detected yet.</p>
+          <p className="text-sm text-zinc-500">No workflows detected yet.</p>
           <p className="mt-1 text-xs text-zinc-600">
-            Packs are inferred after scanning your prompt history across multiple
+            Workflows are inferred after scanning your prompt history across multiple
             sessions. Use the Sync button to scan your sources.
           </p>
         </div>

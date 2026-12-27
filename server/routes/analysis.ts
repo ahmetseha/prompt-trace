@@ -1,4 +1,4 @@
-import { analyzePrompt } from '../../src/lib/analysis';
+import { reviewPrompt } from '../../src/lib/analysis/coach';
 import { Router } from 'express';
 import {
 
@@ -21,7 +21,7 @@ analysisRouter.get('/:id/analysis', async (req, res) => {
       return res.status(404).json({ error: 'Prompt not found' });
     }
 
-    const analysis = analyzePrompt(prompt.promptText ?? '');
+    const analysis = reviewPrompt(prompt.promptText ?? '');
     res.json({ analysis });
   } catch (error) {
     console.error('Failed to fetch prompt analysis:', error);

@@ -144,9 +144,10 @@ export function PromptFilters({
         onChange={(e) => update({ quality: e.target.value })}
         className={selectClass}
       >
-        <option value="">All Quality</option>
-        <option value="high">High Quality (success &gt; 60)</option>
-        <option value="weak">Weak (success &lt; 40)</option>
+        <option value="">All prompts</option>
+        <option value="favorites">Favorites</option>
+        <option value="high">Writing score (&gt; 60)</option>
+        <option value="weak">Review (writing &lt; 40)</option>
         <option value="reusable">High Reuse (reuse &gt; 60)</option>
       </select>
 

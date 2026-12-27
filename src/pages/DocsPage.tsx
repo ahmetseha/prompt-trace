@@ -72,12 +72,8 @@ export function DocsPage() {
         </ul>
       </Section>
 
-      <Section title="Success Score" icon={TrendingUp}>
-        <p>Estimates how effective a prompt was based on observable signals.</p>
-        <div className="mt-3 space-y-2">
-          <Score name="High (60+)" range="Effective" color="bg-emerald-500" />
-          <Score name="Low (&lt;40)" range="Weak badge" color="bg-red-500" />
-        </div>
+      <Section title="Estimated outcome" icon={TrendingUp}>
+        <p>Historical signals such as file changes cannot confirm task success. The library uses a separate writing score based on prompt text.</p>
         <p className="mt-3 font-medium text-zinc-300">Scoring criteria:</p>
         <ul className="mt-2 space-y-1.5 list-disc list-inside text-zinc-500">
           <li><span className="text-zinc-300">File changes (max +30):</span> Did the AI modify files? More files = higher score</li>
@@ -115,7 +111,7 @@ export function DocsPage() {
             <p className="text-zinc-500">Single clear request vs multiple unfocused ones. Penalizes "or" alternatives without preference, unclear references ("it", "that thing").</p>
           </div>
           <div>
-            <p className="text-zinc-300 font-medium">Optimization (0-100)</p>
+            <p className="text-zinc-300 font-medium">Writing score (0-100)</p>
             <p className="text-zinc-500">Weighted average: Clarity 25%, Specificity 20%, Constraints 15%, Context Efficiency 20%, Ambiguity 20%.</p>
           </div>
         </div>
@@ -137,14 +133,14 @@ export function DocsPage() {
         </p>
       </Section>
 
-      <Section title="Packs" icon={Layers}>
+      <Section title="Workflows" icon={Layers}>
         <p>Workflow sequences detected from your repeated session patterns.</p>
-        <p className="mt-3 font-medium text-zinc-300">How packs are detected:</p>
+        <p className="mt-3 font-medium text-zinc-300">How detection works</p>
         <ol className="mt-2 space-y-1.5 list-decimal list-inside text-zinc-500">
           <li>Each session's prompts are sorted by time</li>
           <li>The category sequence is extracted (e.g., [debugging, bug-fixing, testing])</li>
           <li>Sequences that repeat in 2+ different sessions are identified</li>
-          <li>Minimum 3 steps required to form a pack</li>
+          <li>Minimum 3 steps required to form a workflow</li>
           <li>For each step, the most successful prompt is picked as the example</li>
         </ol>
         <p className="mt-3 font-medium text-zinc-300">Built-in patterns:</p>
@@ -185,7 +181,7 @@ export function DocsPage() {
           <li><span className="text-zinc-300">Abandonment risk:</span> Likelihood the prompt was abandoned (0-100). High if no follow-up, no file changes, short response</li>
         </ul>
         <p className="mt-3 text-zinc-500">
-          The Outcomes page groups prompts into: effective patterns, repeated weak patterns, quick-action prompts, and long-chain prompts.
+          The Outcomes tab in Insights groups prompts into: effective patterns, repeated weak patterns, quick-action prompts, and long-chain prompts.
         </p>
       </Section>
 

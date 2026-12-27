@@ -1,375 +1,92 @@
-import { PageLoader } from "@/components/page-loader";
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { api } from '@/lib/api';
-import {
-  MessageSquare,
-  Clock,
-  FolderOpen,
-  Plug,
-  TrendingUp,
-  Target,
-  AlertTriangle,
-  Sparkles,
-  ArrowUpRight,
-} from 'lucide-react';
-import { StatsCard } from '@/components/stats-card';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useOutletContext } from 'react-router-dom';
+import { Search, Sparkles, ArrowRight, Star } from 'lucide-react';
+import { PageLoader, LoadError } from '@/components/page-loader';
+import { action, primary, OptimizeLink, PromptActions, useCollection } from '@/components/reuse';
 import { ActivityChart } from '@/features/dashboard/activity-chart';
 import { CategoryChart } from '@/features/dashboard/category-chart';
-import { CategoryBadge } from '@/components/category-badge';
-import { cn, truncate, formatRelativeDate } from '@/lib/utils';
-import type { Prompt, TemplateCandidate, PromptCategory } from '@/lib/types';
+import { api } from '@/lib/api';
+import type { Prompt, TemplateCandidate } from '@/lib/types';
+import { formatRelativeDate } from '@/lib/utils';
+
+const panel = 'min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-5';
+const link = 'text-sm text-indigo-300 hover:underline';
 
 export function DashboardPage() {
-  const queryClient = useQueryClient();
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ['stats'],
-    queryFn: api.getStats,
-  });
-
-  const { data: prompts, isLoading: promptsLoading } = useQuery({
-    queryKey: ['prompts'],
-    queryFn: () => api.getPrompts(),
-  });
-
-  const { data: templates, isLoading: templatesLoading } = useQuery({
-    queryKey: ['templates'],
-    queryFn: api.getTemplates,
-  });
-
-  const isLoading = statsLoading || promptsLoading || templatesLoading;
-
-  if (isLoading) return <PageLoader />;
-
-  if (!stats || !prompts || !templates) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 py-32 text-center">
-        <AlertTriangle className="h-8 w-8 text-amber-400" />
-        <h2 className="text-lg font-medium text-zinc-100">Unable to load dashboard</h2>
-        <p className="text-sm text-zinc-400">Check that the PromptTrace API is running and try again.</p>
-        <button
-          type="button"
-          onClick={() => void queryClient.invalidateQueries()}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (stats.totalPrompts === 0) {
-    return (
-      <section className="mx-auto max-w-xl py-24 text-center">
-        <Plug className="mx-auto mb-4 h-8 w-8 text-indigo-400" />
-        <h2 className="text-xl font-semibold">Connect your first AI tool</h2>
-        <p className="my-4 text-sm text-zinc-400">Scan local conversations to explore your prompts, sessions and reusable templates.</p>
-        <Link className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm hover:bg-indigo-500" to="/dashboard/sources">Explore sources</Link>
-      </section>
-    );
-  }
-
-  const allPrompts = prompts as Prompt[];
-  const allTemplates = templates as TemplateCandidate[];
-
-  const categoryData = Object.entries(stats.promptsByCategory || {})
-    .filter(([cat]) => cat !== 'unknown')
-    .map(([category, count]: [string, any]) => ({ category, count }))
-    .sort((a: any, b: any) => b.count - a.count);
-
-  const oppWeakCount = allPrompts.filter(p => (p.successScore ?? 100) < 40).length;
-  const oppStrongCount = allTemplates.filter(t =>
-    (t.reuseScore ?? 0) >= 70 && (t.normalizedPattern ?? '').length >= 15
-  ).length;
+  const {onSearch} = useOutletContext<{onSearch:()=>void}>();
+  const saved = useCollection();
+  const stats = useQuery({queryKey:['stats'],queryFn:api.getStats});
+  const prompts = useQuery<Prompt[]>({queryKey:['prompts'],queryFn:()=>api.getPrompts()});
+  const templates = useQuery<TemplateCandidate[]>({queryKey:['templates'],queryFn:api.getTemplates});
+  const data = stats.data;
+  const recent = prompts.data?.slice(0,4) ?? [];
+  const patterns = [
+    ...saved.templates.slice(0,3).map(text=>({title:text.split('\n')[0],text})),
+    ...(templates.data ?? []).filter(t=>t.title?.trim() && (t.normalizedPattern?.length ?? 0)>=15 && t.reuseScore)
+      .sort((a,b)=>(b.reuseScore??0)-(a.reuseScore??0)).map(t=>({title:t.title,text:t.normalizedPattern!}))
+  ].slice(0,3);
+  const candidate = prompts.data?.find(p=>p.promptText && (p.qualityScore??100)<40);
   const now = Date.now();
-  const week = 7 * 86400000;
-  const recentCount = allPrompts.filter(p => p.timestamp && p.timestamp <= now && p.timestamp > now - week).length;
-  const previousCount = allPrompts.filter(p => p.timestamp && p.timestamp <= now - week && p.timestamp > now - 2 * week).length;
-  const oppTrendValue = recentCount - previousCount;
-  const oppTrendLabel = 'prompts in the last 7 days vs prior 7';
-
-  // Top reusable templates - sorted by score desc, skip short patterns
-  const topTemplates = [...allTemplates]
-    .filter((t) => (t.normalizedPattern ?? '').length >= 15)
-    .sort((a, b) => (b.reuseScore ?? 0) - (a.reuseScore ?? 0))
-    .slice(0, 5);
-
-  // Weakest prompts needing improvement - skip noise
-  const weakestPrompts = [...allPrompts]
-    .filter((p) => p.successScore != null && (p.promptText ?? '').length >= 15)
-    .sort((a, b) => (a.successScore ?? 100) - (b.successScore ?? 100))
-    .slice(0, 5);
-
-  // Recent high-value prompts - skip noise
-  const highValuePrompts = [...allPrompts]
-    .filter((p) => (p.promptText ?? '').length >= 15 && ((p.reuseScore ?? 0) > 50 || (p.successScore ?? 0) > 60))
-    .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
-    .slice(0, 6);
-
-  return (
-    <div className="space-y-6">
-      {/* Stats row */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        <StatsCard
-          title="Total Prompts"
-          value={stats.totalPrompts ?? 0}
-          icon={MessageSquare}
-        />
-        <StatsCard
-          title="Sessions"
-          value={stats.totalSessions ?? 0}
-          icon={Clock}
-          description="Across all sources"
-        />
-        <StatsCard
-          title="Projects"
-          value={stats.totalProjects ?? 0}
-          icon={FolderOpen}
-          description="Active projects tracked"
-        />
-        <StatsCard
-          title="Sources"
-          value={stats.totalSources ?? 0}
-          icon={Plug}
-          description="Connected AI tools"
-        />
-        <StatsCard
-          title="Avg Reuse Score"
-          value={stats.totalPrompts ? `${Math.round(stats.avgReuseScore)}%` : "--"}
-          icon={Target}
-        />
-        <StatsCard
-          title="Avg Success Score"
-          value={stats.totalPrompts ? `${Math.round(stats.avgSuccessScore)}%` : "--"}
-          icon={TrendingUp}
-          description="Estimated from heuristics"
-        />
+  const week = 7*86400000;
+  const count = (end:number)=>prompts.data?.filter(p=>p.timestamp && p.timestamp>end-week && p.timestamp<=end).length ?? 0;
+  const current = count(now);
+  const delta = current-count(now-week);
+  const categories = Object.entries<number>(data?.promptsByCategory ?? {}).filter(([key])=>key!=='unknown')
+    .map(([category,count])=>({category,count})).sort((a,b)=>b.count-a.count);
+  return <div className="mx-auto max-w-7xl space-y-5">
+    <section className="rounded-2xl border border-indigo-400/20 bg-linear-to-br from-indigo-500/15 to-zinc-900/50 p-5 sm:p-7">
+      <h2 className="text-2xl font-semibold tracking-tight">Find a prompt or write a better one</h2>
+      <p className="mt-2 text-sm text-zinc-300">Search your local AI history, refine a prompt and save it for next time.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button onClick={onSearch} className="flex flex-1 basis-60 items-center gap-3 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-left text-sm text-zinc-400 hover:border-indigo-400">
+          <Search size={17}/>Search prompts, projects or sessions<kbd className="ml-auto hidden sm:block">/</kbd>
+        </button>
+        <Link className={primary} to="/dashboard/optimizer"><Sparkles size={16}/>Optimize a prompt</Link>
+        <Link className={action} to="/dashboard/prompts?quality=favorites"><Star size={15}/>Favorites</Link>
       </div>
-
-      {/* Optimization Opportunities */}
-      <div>
-        <h2 className="mb-3 text-sm font-medium text-zinc-300">Optimization Opportunities</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Link
-            to="/dashboard/prompts?quality=weak"
-            className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-700"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-zinc-400">Weak Prompts</p>
-              <AlertTriangle className="h-4 w-4 text-red-400" />
+    </section>
+    {stats.isLoading || prompts.isLoading ? <PageLoader/> : !data || !prompts.data ? <LoadError/> :
+    !data.totalPrompts ? <section className={panel}>
+      <h2 className="font-semibold">Build your library</h2>
+      <p className="my-3 text-sm text-zinc-400">Open Sources, choose an AI tool and scan its local history. You can also try the optimizer without importing anything.</p>
+      <Link className={primary} to="/dashboard/sources">Choose a source <ArrowRight size={15}/></Link>
+    </section> : <>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 px-1 text-sm text-zinc-400">
+        <Link to="/dashboard/prompts">{data.totalPrompts} prompts</Link>
+        <Link to="/dashboard/sessions">{data.totalSessions} sessions</Link>
+        <Link to="/dashboard/projects">{data.totalProjects} projects</Link>
+        <span className="sm:ml-auto">{current} prompts in 7 days · {delta>0?'+':''}{delta} vs previous 7 days</span>
+      </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[1.65fr_1fr]">
+        <section className={panel}>
+          <div className="mb-2 flex justify-between"><h2 className="font-semibold">Recent prompts</h2><Link className={link} to="/dashboard/prompts">View library</Link></div>
+          <div className="divide-y divide-zinc-800">{recent.map(p=><article key={p.id} className="space-y-3 py-4 last:pb-0">
+            <Link to={'/dashboard/prompts/'+p.id} className="line-clamp-2 break-words text-sm leading-relaxed text-zinc-200 hover:text-indigo-300">{p.promptText}</Link>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-zinc-400">{p.timestamp?formatRelativeDate(p.timestamp):p.category}</span>
+              <PromptActions id={p.id} text={p.promptText??''}/>
             </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight text-zinc-100">
-              {oppWeakCount}
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Estimated success below 40%
-            </p>
-          </Link>
-
-          <Link
-            to="/dashboard/templates"
-            className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 transition-colors hover:border-zinc-700"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-zinc-400">Strong Templates</p>
-              <Sparkles className="h-4 w-4 text-emerald-400" />
-            </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight text-zinc-100">
-              {oppStrongCount}
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Reuse score of 70% or higher
-            </p>
-          </Link>
-
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-zinc-400">Activity Change</p>
-              <TrendingUp className="h-4 w-4 text-indigo-400" />
-            </div>
-            <p className="mt-3 text-2xl font-semibold tracking-tight text-zinc-100">
-              {oppTrendValue >= 0 ? '+' : ''}{oppTrendValue}
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              {oppTrendLabel}
-            </p>
-          </div>
+          </article>)}</div>
+        </section>
+        <div className="min-w-0 space-y-5">
+          {candidate && <section className={panel}>
+            <h2 className="font-semibold">Worth revisiting</h2>
+            <p className="my-2 text-xs text-zinc-400">Writing score {candidate.qualityScore}/100 · Review the wording before reuse.</p>
+            <p className="mb-4 line-clamp-2 break-words text-sm">{candidate.promptText}</p>
+            <OptimizeLink text={candidate.promptText??''} label="Review suggestions"/>
+          </section>}
+          <section className={panel}>
+            <div className="flex justify-between"><h2 className="font-semibold">Templates</h2><Link className={link} to="/dashboard/templates">View all</Link></div>
+            {patterns.map(({title,text},i)=><div key={i} className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <span className="line-clamp-2 min-w-0 flex-1 basis-32 break-words text-sm">{title}</span><OptimizeLink template text={text} label="Use"/>
+            </div>)}
+            {!patterns.length && <p className="mt-4 text-sm text-zinc-400">{templates.isError?'Could not load patterns.':templates.isLoading?'Loading patterns…':'Save a draft in the optimizer to reuse it here.'}</p>}
+          </section>
         </div>
       </div>
-
-      {/* Activity + Category charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ActivityChart data={stats.promptsByDay} />
-        <CategoryChart data={categoryData} />
-      </div>
-
-      {/* Top Templates + Weakest Prompts + Top Projects */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Top Reusable Templates */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-medium">Top Reusable Templates</h3>
-              <p className="mt-0.5 text-xs text-zinc-500">Highest scoring patterns</p>
-            </div>
-            <Link
-              to="/dashboard/templates"
-              className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
-            >
-              View all
-            </Link>
-          </div>
-          <div className="space-y-2.5">
-            {topTemplates.map((t) => {
-              const pct = Math.round(t.reuseScore ?? 0);
-              return (
-                <div key={t.id} className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-zinc-200">{t.title}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {t.category && <CategoryBadge category={t.category} />}
-                    <span
-                      className={cn(
-                        "rounded-md px-1.5 py-0.5 text-[10px] font-medium",
-                        pct >= 70
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : pct >= 40
-                            ? "bg-amber-500/10 text-amber-400"
-                            : "bg-zinc-500/10 text-zinc-400"
-                      )}
-                    >
-                      {pct}%
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            {topTemplates.length === 0 && (
-              <p className="text-xs text-zinc-500 py-4 text-center">No templates yet</p>
-            )}
-          </div>
-        </div>
-
-        {/* Prompts Needing Improvement */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-medium">Prompts Needing Improvement</h3>
-              <p className="mt-0.5 text-xs text-zinc-500">Lowest estimated success scores</p>
-            </div>
-          </div>
-          <div className="space-y-2">
-            {weakestPrompts.map((p) => (
-              <Link
-                key={p.id}
-                to={`/dashboard/prompts/${p.id}`}
-                className="flex items-start gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-zinc-800/50"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-snug text-zinc-300 line-clamp-1">
-                    {truncate(p.promptText ?? '', 60)}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    {p.category && (
-                      <CategoryBadge category={p.category as PromptCategory} />
-                    )}
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-md bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400">
-                  {Math.round(p.successScore ?? 0)}%
-                </span>
-              </Link>
-            ))}
-            {weakestPrompts.length === 0 && (
-              <p className="text-xs text-zinc-500 py-4 text-center">No prompts to improve</p>
-            )}
-          </div>
-        </div>
-
-        {/* Top Projects */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-          <h3 className="text-sm font-medium">Top Projects</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">By prompt volume</p>
-          <div className="mt-4 space-y-3">
-            {stats.topProjects.map((project: any) => (
-              <div key={project.id} className="flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                  <span className="truncate text-sm text-zinc-300">{project.name}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-800">
-                    <div
-                      className="h-full rounded-full bg-indigo-500"
-                      style={{
-                        width: `${Math.min(Math.round((project.promptCount / stats.totalPrompts) * 100), 100)}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="min-w-[2rem] text-right text-xs text-zinc-400">
-                    {project.promptCount}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent High-Value Prompts */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium">Recent High-Value Prompts</h3>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Prompts with reuse score &gt; 50 or success score &gt; 60
-            </p>
-          </div>
-          <Link
-            to="/dashboard/prompts"
-            className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
-          >
-            View all
-          </Link>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {highValuePrompts.map((p) => (
-            <Link
-              key={p.id}
-              to={`/dashboard/prompts/${p.id}`}
-              className="group flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-zinc-800/50"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm leading-snug text-zinc-200 line-clamp-1">
-                  {truncate(p.promptText ?? '', 80)}
-                </p>
-                <div className="mt-1.5 flex items-center gap-2">
-                  {p.category && (
-                    <CategoryBadge category={p.category as PromptCategory} />
-                  )}
-                  <span className="text-[11px] text-zinc-500">
-                    {p.timestamp ? formatRelativeDate(p.timestamp) : ''}
-                  </span>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {(p.reuseScore ?? 0) > 50 && (
-                  <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
-                    Reusable
-                  </span>
-                )}
-                <ArrowUpRight className="h-3.5 w-3.5 text-zinc-600 opacity-0 transition-opacity group-hover:opacity-100" />
-              </div>
-            </Link>
-          ))}
-          {highValuePrompts.length === 0 && (
-            <p className="col-span-2 text-xs text-zinc-500 py-8 text-center">
-              No high-value prompts found yet. Keep using AI tools and sync to build your library.
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+      <details className={panel}><summary className="cursor-pointer font-medium">Activity and categories</summary>
+        <div className="mt-4 grid gap-5 lg:grid-cols-2"><ActivityChart data={data.promptsByDay}/><CategoryChart data={categories}/></div>
+      </details>
+    </>}
+  </div>;
 }

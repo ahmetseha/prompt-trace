@@ -1,6 +1,7 @@
 import path from "node:path";
 import { createHash } from "crypto";
 import { getAdapter, getAllAdapters, type ParsedPrompt } from "./index";
+import { quality, scoringText } from "@/lib/analysis/coach";
 import { classifyPrompt } from "@/lib/classification";
 import { scorePrompt } from "@/lib/scoring";
 import { generateId, estimateTokens, estimateCost } from "@/lib/utils";
@@ -266,7 +267,7 @@ export function transformParsedData(
     const sessionInternalId = sessionIdMap.get(p.sessionId || "unknown:" + (p.projectPath || p.projectName || "")) || null;
 
     // Classify
-    const { category, intent } = classifyPrompt(p.promptText);
+    const { category, intent } = classifyPrompt(scoringText(p.promptText));
 
     // Score
     const { reuseScore, successScore } = scorePrompt({
@@ -304,7 +305,7 @@ export function transformParsedData(
       costEstimate,
       successScore,
       reuseScore,
-      metadataJson: p.rawMetadata ? JSON.stringify(p.rawMetadata) : null,
+      metadataJson: JSON.stringify({ ...p.rawMetadata, writingScore: quality(p.promptText) }),
       createdAt: now,
       updatedAt: now,
     });

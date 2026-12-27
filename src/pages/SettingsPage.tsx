@@ -74,7 +74,7 @@ function DataManagement() {
     mutate('all');
   }
   async function handleClear() {
-    if (!confirm('Clear all imported data and pause automatic scans in this browser? Your original history files will be kept.')) return;
+    if (!confirm('Clear all imported data and pause automatic scans in this browser? Your original files, browser favorites and saved templates will be kept.')) return;
     setClearing(true);
     setProblem('');
     try {
@@ -162,7 +162,7 @@ function DataManagement() {
         <button type="button" onClick={handleClear} disabled={clearing || scanning}
           className="inline-flex items-center gap-1.5 rounded-lg border border-red-800 bg-red-950 px-4 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-900 disabled:opacity-50">
           {clearing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-          Clear All Data
+          Clear imported data
         </button>
       </div>
     </>

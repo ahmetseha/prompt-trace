@@ -171,7 +171,11 @@ export function classifyCategory(promptText: string): PromptCategory {
       while (true) {
         const found = lower.indexOf(kwLower, idx);
         if (found === -1) break;
-        score += 1;
+        const embedded = /^[a-z]+$/.test(kwLower) && (
+          /[\p{L}\p{N}]/u.test(lower[found - 1] ?? '') ||
+          (kwLower.length <= 3 && /[\p{L}\p{N}]/u.test(lower[found + kwLower.length] ?? ''))
+        );
+        if (!embedded) score += 1;
         idx = found + kwLower.length;
       }
     }

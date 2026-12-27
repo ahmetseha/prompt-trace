@@ -102,11 +102,18 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
                 Overview
               </Command.Item>
               <Command.Item
+                onSelect={() => navigate("/dashboard/optimizer")}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-300 aria-selected:bg-zinc-800"
+              >
+                <MessageSquare className="h-4 w-4 text-zinc-500" />
+                Prompt Optimizer
+              </Command.Item>
+              <Command.Item
                 onSelect={() => navigate("/dashboard/prompts")}
                 className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-zinc-300 aria-selected:bg-zinc-800"
               >
                 <MessageSquare className="h-4 w-4 text-zinc-500" />
-                Prompts
+                Prompt Library
               </Command.Item>
               <Command.Item
                 onSelect={() => navigate("/dashboard/sessions")}
